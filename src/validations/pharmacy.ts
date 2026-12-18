@@ -26,6 +26,7 @@ export const createCodOrderSchema = z.object({
     .array(
       z.object({
         medicineId: z.string().trim().min(1),
+        slug: z.string().trim().optional(),
         quantity: z.coerce.number().int().min(1).max(20),
       })
     )

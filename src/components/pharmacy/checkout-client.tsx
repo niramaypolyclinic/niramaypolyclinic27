@@ -202,6 +202,7 @@ export function CheckoutClient({
           ...form,
           items: items.map((item) => ({
             medicineId: item.medicineId,
+            slug: item.slug,
             quantity: item.quantity,
           })),
           prescriptionFileName: storedPrescriptionName,

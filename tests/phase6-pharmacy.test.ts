@@ -141,4 +141,22 @@ describe("Phase 6 online pharmacy, FEFO inventory & COD order engine", () => {
     const inv = await getInventoryOverview();
     assert.ok(inv.transactions.some((t) => t.type === "CANCEL_RESTORE"));
   });
+
+  it("resolves medicines by slug when cart holds stale or legacy IDs", async () => {
+    const order = await createCodOrder({
+      customerName: "Slug Fallback Buyer",
+      customerPhone: "9830088888",
+      deliveryAddress: "Main Road, Tumni Kawahagi Bazar, South Salmara, Assam",
+      pincode: "783127",
+      items: [
+        {
+          medicineId: "stale-id-volini",
+          slug: "volini-pain-relief-gel-75g",
+          quantity: 1,
+        },
+      ],
+    });
+    assert.equal(order.orderStatus, "CONFIRMED");
+    assert.equal(order.items[0].medicineId, "med-volini-gel");
+  });
 });

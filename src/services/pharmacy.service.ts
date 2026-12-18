@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { PREVIEW_MEDICINES } from "@/lib/clinic-seed-preview";
 import { isDatabaseConfigured } from "@/lib/db-mode";
 import { ConflictError, NotFoundError, PolicyError, ValidationError } from "@/lib/errors";
 import { getOperationsStore, nextSequenceId } from "@/lib/operations-store";
@@ -27,7 +28,7 @@ export interface CreateCodOrderInput {
   deliveryAddress: string;
   pincode: string;
   landmark?: string;
-  items: { medicineId: string; quantity: number }[];
+  items: { medicineId: string; slug?: string; quantity: number }[];
   prescriptionFileName?: string;
   prescriptionFileSizeBytes?: number;
   idempotencyKey?: string;
@@ -140,12 +141,20 @@ export async function createCodOrder(
   input: CreateCodOrderInput,
   now: Date = new Date()
 ): Promise<PharmacyOrderRecord> {
-  const requestedQtyMap = new Map<string, number>();
+  const requestedLines = new Map<
+    string,
+    { medicineId: string; slug?: string; quantity: number }
+  >();
   for (const line of input.items) {
-    requestedQtyMap.set(
-      line.medicineId,
-      (requestedQtyMap.get(line.medicineId) ?? 0) + line.quantity
-    );
+    const key = `${line.medicineId}::${line.slug ?? ""}`;
+    const prev = requestedLines.get(key);
+    requestedLines.set(key, {
+      medicineId: line.medicineId,
+      slug:
+        line.slug ||
+        PREVIEW_MEDICINES.find((m) => m.id === line.medicineId)?.slug,
+      quantity: (prev?.quantity ?? 0) + line.quantity,
+    });
   }
 
   if (isDatabaseConfigured()) {
@@ -176,6 +185,33 @@ export async function createCodOrder(
         );
       }
 
+      // Resolve cart entries by ID or fallback slug so stale preview IDs in browser carts work seamlessly
+      const resolvedQtyByMedId = new Map<
+        string,
+        {
+          med: NonNullable<Awaited<ReturnType<typeof tx.medicine.findFirst>>>;
+          quantity: number;
+        }
+      >();
+      for (const line of requestedLines.values()) {
+        const med = await tx.medicine.findFirst({
+          where: {
+            OR: [
+              { id: line.medicineId },
+              ...(line.slug ? [{ slug: line.slug }] : []),
+            ],
+          },
+        });
+        if (!med || !med.isActive) {
+          throw new NotFoundError(`Medicine "${line.medicineId}" is unavailable.`);
+        }
+        const existingEntry = resolvedQtyByMedId.get(med.id);
+        resolvedQtyByMedId.set(med.id, {
+          med,
+          quantity: (existingEntry?.quantity ?? 0) + line.quantity,
+        });
+      }
+
       let prescriptionRequired = false;
       const itemDrafts: {
         medicineId: string;
@@ -190,11 +226,7 @@ export async function createCodOrder(
         batchAllocations: { batchId: string; batchNumber: string; quantity: number }[];
       }[] = [];
 
-      for (const [medicineId, qty] of requestedQtyMap.entries()) {
-        const med = await tx.medicine.findUnique({ where: { id: medicineId } });
-        if (!med || !med.isActive) {
-          throw new NotFoundError(`Medicine "${medicineId}" is unavailable.`);
-        }
+      for (const { med, quantity: qty } of resolvedQtyByMedId.values()) {
         if (med.prescriptionRequired) prescriptionRequired = true;
 
         const batches = await tx.medicineBatch.findMany({
@@ -370,11 +402,24 @@ export async function createCodOrder(
   }
 
   let prescriptionRequired = false;
-  for (const [medicineId, qty] of requestedQtyMap.entries()) {
-    const med = store.medicines.get(medicineId);
+  const resolvedStoreQtyMap = new Map<string, number>();
+  for (const line of requestedLines.values()) {
+    const med =
+      store.medicines.get(line.medicineId) ??
+      (line.slug
+        ? Array.from(store.medicines.values()).find((m) => m.slug === line.slug)
+        : undefined);
     if (!med || !med.isActive) {
-      throw new NotFoundError(`Medicine "${medicineId}" is unavailable.`);
+      throw new NotFoundError(`Medicine "${line.medicineId}" is unavailable.`);
     }
+    resolvedStoreQtyMap.set(
+      med.id,
+      (resolvedStoreQtyMap.get(med.id) ?? 0) + line.quantity
+    );
+  }
+
+  for (const [medicineId, qty] of resolvedStoreQtyMap.entries()) {
+    const med = store.medicines.get(medicineId)!;
     if (med.stockQuantity < qty) {
       throw new ConflictError(
         `Only ${med.stockQuantity} unit(s) of ${med.name} are available.`
@@ -397,7 +442,7 @@ export async function createCodOrder(
 
   const allocatedSnapshots: OrderItemSnapshot[] = [];
   try {
-    for (const [medicineId, qty] of requestedQtyMap.entries()) {
+    for (const [medicineId, qty] of resolvedStoreQtyMap.entries()) {
       const med = store.medicines.get(medicineId)!;
       const unitPrice = med.discountedPrice ?? med.price;
       const allocations = allocateStockFEFO(medicineId, qty, orderNumber, now);
