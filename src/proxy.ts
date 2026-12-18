@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { isDatabaseConfigured } from "@/lib/db-mode";
 import { getDefaultDashboardForRole } from "@/lib/permissions";
@@ -17,7 +17,7 @@ function withSecurityHeaders(res: NextResponse) {
   return res;
 }
 
-export const proxy = auth((req) => {
+const authProxy = auth((req) => {
   const { pathname } = req.nextUrl;
 
   if (isDatabaseConfigured()) {
@@ -75,6 +75,15 @@ export const proxy = auth((req) => {
 
   return withSecurityHeaders(NextResponse.next());
 });
+
+export function proxy(req: NextRequest, event: NextFetchEvent) {
+  // Never run Auth.js middleware on /api/* — API handlers enforce their own auth/roles,
+  // and intercepting /api/auth/* causes duplicate authjs.csrf-token cookies & MissingCSRF errors.
+  if (req.nextUrl.pathname.startsWith("/api/")) {
+    return withSecurityHeaders(NextResponse.next());
+  }
+  return authProxy(req as never, event as never);
+}
 
 export const config = {
   matcher: [

@@ -13,6 +13,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
@@ -40,7 +41,6 @@ const registerSchema = z
   });
 
 export function LoginForm() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -73,28 +73,53 @@ export function LoginForm() {
       });
 
       if (!signInResult || signInResult.error) {
-        setAuthError(
-          "Invalid email/password, inactive account, or database connection not yet configured."
-        );
+        const errorMessage =
+          signInResult?.error === "MissingCSRF"
+            ? "Security token expired. Please click Sign In again."
+            : signInResult?.error === "Configuration"
+            ? "Authentication server configuration error."
+            : "Invalid email or password, or your account is inactive.";
+        setAuthError(errorMessage);
+        setSubmitting(false);
         return;
       }
 
       const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
-      const session = await sessionRes.json();
-      const role = session?.user?.role;
+      const session = sessionRes.ok ? await sessionRes.json() : null;
+      const role = session?.user?.role as string | undefined;
+      if (!role) {
+        setAuthError("Signed in, but session cookie could not be verified. Please refresh and try again.");
+        setSubmitting(false);
+        return;
+      }
+
+      const rawCallback = new URLSearchParams(window.location.search).get("callbackUrl");
+      const safeCallback =
+        rawCallback && rawCallback.startsWith("/") && !rawCallback.startsWith("//")
+          ? rawCallback
+          : null;
+      const roleAllowedForCallback =
+        safeCallback &&
+        ((safeCallback.startsWith("/admin") && (role === "ADMIN" || role === "STAFF")) ||
+          (safeCallback.startsWith("/doctor") && (role === "DOCTOR" || role === "ADMIN")) ||
+          (safeCallback.startsWith("/patient") && (role === "PATIENT" || role === "ADMIN")) ||
+          (!safeCallback.startsWith("/admin") &&
+            !safeCallback.startsWith("/doctor") &&
+            !safeCallback.startsWith("/patient")));
+
       const target =
-        role === "ADMIN" || role === "STAFF"
+        roleAllowedForCallback && safeCallback
+          ? safeCallback
+          : role === "ADMIN" || role === "STAFF"
           ? "/admin/dashboard"
           : role === "DOCTOR"
           ? "/doctor/dashboard"
           : "/patient/dashboard";
 
       toast.success("Signed in successfully.");
-      router.push(target);
-      router.refresh();
+      window.location.assign(target);
     } catch {
       setAuthError("Unable to reach authentication server.");
-    } finally {
       setSubmitting(false);
     }
   };
@@ -128,13 +153,18 @@ export function LoginForm() {
 
           <div className="space-y-1.5">
             <Label htmlFor="login-password">Password</Label>
-            <Input
+            <PasswordInput
               id="login-password"
-              type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
             />
+            {password !== password.trim() && (
+              <p className="text-xs text-amber-600">
+                Note: Your password has leading or trailing spaces.
+              </p>
+            )}
             {errors.password && (
               <p className="text-xs text-destructive">{errors.password}</p>
             )}
@@ -327,9 +357,9 @@ export function RegisterForm() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="reg-pass">Password *</Label>
-              <Input
+              <PasswordInput
                 id="reg-pass"
-                type="password"
+                autoComplete="new-password"
                 value={form.password}
                 onChange={(e) =>
                   setForm((p) => ({ ...p, password: e.target.value }))
@@ -342,9 +372,9 @@ export function RegisterForm() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="reg-confirm">Confirm Password *</Label>
-              <Input
+              <PasswordInput
                 id="reg-confirm"
-                type="password"
+                autoComplete="new-password"
                 value={form.confirmPassword}
                 onChange={(e) =>
                   setForm((p) => ({ ...p, confirmPassword: e.target.value }))

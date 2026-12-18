@@ -29,21 +29,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(rawCredentials) {
         const parsed = credentialsSchema.safeParse(rawCredentials);
-        if (!parsed.success) return null;
-
-        if (!isDatabaseConfigured()) {
+        if (!parsed.success) {
+          console.warn("[auth] authorize rejected: validation_failed");
           return null;
         }
 
+        if (!isDatabaseConfigured()) {
+          console.warn("[auth] authorize rejected: db_unconfigured");
+          return null;
+        }
+
+        const normalizedEmail = parsed.data.email.toLowerCase();
         const user = await prisma.user.findUnique({
-          where: { email: parsed.data.email.toLowerCase() },
+          where: { email: normalizedEmail },
           include: {
             doctor: { select: { slug: true } },
             patient: { select: { id: true } },
           },
         });
 
-        if (!user || !user.isActive) {
+        if (!user) {
+          console.warn("[auth] authorize rejected: user_not_found", normalizedEmail);
+          return null;
+        }
+
+        if (!user.isActive) {
+          console.warn("[auth] authorize rejected: user_inactive", normalizedEmail);
           return null;
         }
 
@@ -52,6 +63,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           user.passwordHash
         );
         if (!validPassword) {
+          const hasOuterWhitespace =
+            parsed.data.password !== parsed.data.password.trim();
+          console.warn(
+            "[auth] authorize rejected:",
+            hasOuterWhitespace ? "password_outer_whitespace" : "password_mismatch",
+            normalizedEmail
+          );
           return null;
         }
 
