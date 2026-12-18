@@ -55,7 +55,7 @@ const ADMIN_NAV: PortalNavItem[] = [
   },
   {
     href: "/admin/diagnostics",
-    label: "X-Ray, USG & Lab Bookings",
+    label: "X-Ray, USG & Labs",
     icon: "FlaskConical",
     section: "Diagnostics Centre",
   },

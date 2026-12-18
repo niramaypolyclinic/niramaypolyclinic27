@@ -48,9 +48,9 @@ export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
   );
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       {/* 1. Appointment Trends */}
-      <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+      <Card size="sm" className="rounded-xl border border-border/80 ring-0 bg-white shadow-xs">
         <CardHeader className="pb-1">
           <CardTitle className="text-sm font-bold text-clinic-navy">
             Appointment Trends
@@ -104,7 +104,7 @@ export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
       </Card>
 
       {/* 2. Department-wise Bookings */}
-      <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+      <Card size="sm" className="rounded-xl border border-border/80 ring-0 bg-white shadow-xs">
         <CardHeader className="pb-1">
           <CardTitle className="text-sm font-bold text-clinic-navy">
             Department-Wise Bookings
@@ -150,7 +150,7 @@ export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
       </Card>
 
       {/* 3. Pharmacy COD Sales */}
-      <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+      <Card size="sm" className="rounded-xl border border-border/80 ring-0 bg-white shadow-xs">
         <CardHeader className="pb-1">
           <CardTitle className="text-sm font-bold text-clinic-navy">
             Pharmacy COD Sales (INR)
@@ -206,7 +206,7 @@ export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
       </Card>
 
       {/* 4. Order Status Distribution */}
-      <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+      <Card size="sm" className="rounded-xl border border-border/80 ring-0 bg-white shadow-xs">
         <CardHeader className="pb-1">
           <CardTitle className="text-sm font-bold text-clinic-navy">
             Order Status Distribution

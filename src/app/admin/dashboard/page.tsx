@@ -151,7 +151,6 @@ export default function AdminDashboardPage() {
       icon: CalendarCheck,
       href: "/admin/appointments",
       iconWrap: "bg-primary/10 text-primary",
-      accent: "border-l-4 border-l-primary",
     },
     {
       title: "Doctors & Patients",
@@ -160,7 +159,6 @@ export default function AdminDashboardPage() {
       icon: Stethoscope,
       href: "/admin/doctors",
       iconWrap: "bg-sky-500/10 text-sky-600",
-      accent: "border-l-4 border-l-sky-500",
     },
     {
       title: "Diagnostic Bookings",
@@ -169,7 +167,6 @@ export default function AdminDashboardPage() {
       icon: FlaskConical,
       href: "/admin/diagnostics",
       iconWrap: "bg-indigo-500/10 text-indigo-600",
-      accent: "border-l-4 border-l-indigo-500",
     },
     {
       title: "Pharmacy Orders",
@@ -178,7 +175,6 @@ export default function AdminDashboardPage() {
       icon: ClipboardList,
       href: "/admin/orders",
       iconWrap: "bg-amber-500/10 text-amber-600",
-      accent: "border-l-4 border-l-amber-500",
     },
     {
       title: "Pharmacy Revenue",
@@ -187,7 +183,6 @@ export default function AdminDashboardPage() {
       icon: IndianRupee,
       href: "/admin/reports",
       iconWrap: "bg-emerald-500/10 text-emerald-600",
-      accent: "border-l-4 border-l-emerald-500",
     },
     {
       title: "Low-Stock Medicines",
@@ -199,18 +194,14 @@ export default function AdminDashboardPage() {
         kpis.lowStockMedicines > 0
           ? "bg-rose-500/10 text-rose-600"
           : "bg-emerald-500/10 text-emerald-600",
-      accent:
-        kpis.lowStockMedicines > 0
-          ? "border-l-4 border-l-rose-500"
-          : "border-l-4 border-l-emerald-500",
     },
   ];
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-6">
       {/* Compact Executive Header Bar */}
-      <section className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#183344] via-[#145d72] to-[#147D92] px-5 py-4 text-white shadow-xs">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <section className="rounded-xl bg-gradient-to-r from-[#183344] via-[#145d72] to-[#147D92] px-6 py-5 text-white shadow-sm">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-secondary">
               <ShieldCheck className="h-3 w-3" />
@@ -263,45 +254,41 @@ export default function AdminDashboardPage() {
       </section>
 
       {/* Standard Compact KPI Cards */}
-      <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           return (
             <Link
               key={card.title}
               href={card.href}
-              className="group block focus-visible:outline-none"
+              className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <Card
-                className={`gap-0 py-0 rounded-xl border-border/80 bg-white shadow-2xs transition-all group-hover:-translate-y-0.5 group-hover:shadow-md ${card.accent}`}
-              >
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        {card.title}
-                      </p>
-                      <p className="text-xl font-bold tracking-tight text-clinic-navy tabular-nums">
-                        {card.value}
-                      </p>
-                    </div>
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${card.iconWrap}`}
-                    >
-                      <Icon className="h-4.5 w-4.5" />
-                    </span>
+              <div className="h-full rounded-xl border border-border/80 bg-white p-5 shadow-xs transition-all duration-150 group-hover:border-primary/40 group-hover:shadow-md">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {card.title}
+                    </p>
+                    <p className="text-2xl font-bold tracking-tight text-clinic-navy tabular-nums">
+                      {card.value}
+                    </p>
                   </div>
-                  <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate text-muted-foreground">
-                      {card.subtitle}
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary group-hover:underline">
-                      Manage
-                      <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${card.iconWrap}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/50 pt-3 text-xs">
+                  <span className="truncate text-muted-foreground">
+                    {card.subtitle}
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary group-hover:underline">
+                    Manage
+                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </div>
+              </div>
             </Link>
           );
         })}
@@ -311,9 +298,9 @@ export default function AdminDashboardPage() {
       <AdminAnalyticsCharts charts={charts} />
 
       {/* Live Operational Activity Tables */}
-      <section className="grid gap-4 xl:grid-cols-12">
+      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* Recent Appointments */}
-        <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs xl:col-span-7">
+        <Card size="sm" className="rounded-xl border border-border/80 ring-0 bg-white shadow-xs xl:col-span-7">
           <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
             <div>
               <CardTitle className="text-sm font-bold text-clinic-navy">
@@ -375,8 +362,8 @@ export default function AdminDashboardPage() {
         </Card>
 
         {/* Recent Orders & Low Stock */}
-        <div className="space-y-4 xl:col-span-5">
-          <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+        <div className="flex flex-col gap-5 xl:col-span-5">
+          <Card size="sm" className="rounded-xl border border-border/80 ring-0 bg-white shadow-xs">
             <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
               <div>
                 <CardTitle className="text-sm font-bold text-clinic-navy">
@@ -430,7 +417,7 @@ export default function AdminDashboardPage() {
             </CardContent>
           </Card>
 
-          <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+          <Card size="sm" className="rounded-xl border border-border/80 ring-0 bg-white shadow-xs">
             <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
               <div>
                 <CardTitle className="flex items-center gap-2 text-sm font-bold text-clinic-navy">

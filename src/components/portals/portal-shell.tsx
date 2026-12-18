@@ -161,16 +161,14 @@ export function PortalShell({
 
   const brandHeader = (
     <Link href="/" className="flex items-center gap-2 min-w-0">
-      <div className="overflow-hidden rounded-lg border border-border/70 bg-white p-0.5 shadow-2xs shrink-0">
-        <Image
-          src="/LOGO.jpeg"
-          alt="Niramay Polyclinic Logo"
-          width={132}
-          height={38}
-          className="h-8 w-auto rounded-md object-contain"
-          priority
-        />
-      </div>
+      <Image
+        src="/LOGO.jpeg"
+        alt="Niramay Polyclinic Logo"
+        width={156}
+        height={44}
+        className="h-10 w-auto rounded-lg object-contain"
+        priority
+      />
     </Link>
   );
 
