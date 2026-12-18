@@ -2,6 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
+  Activity,
+  Ambulance,
   ArrowRight,
   CalendarCheck,
   CheckCircle2,
@@ -17,6 +19,7 @@ import {
   Stethoscope,
   Truck,
   UserCheck,
+  Waves,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,9 +31,10 @@ import { MedicineCard } from "@/components/pharmacy/medicine-card";
 import { getFeaturedHomepageData } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
-  title: "ClinicCare | Trusted Multispecialty Clinic, Diagnostics & Online Pharmacy",
+  title:
+    "Niramay Polyclinic | Multi-Speciality OPD, Diagnostic Centre & Pharmacy",
   description:
-    "Book specialist doctor appointments, digital X-ray & blood tests, and order verified medicines with Cash on Delivery at ClinicCare.",
+    "Niramay Polyclinic, Tumni Kawahagi Bazar, South Salmara, Assam – 783127. 24×7 Emergency Service, Multi-Speciality OPD, Digital High-Frequency X-Ray, USG & Color Doppler, Advanced Pathology Lab (100+ Blood Tests), ECG Facility & In-House Pharmacy. Call 8761835091.",
 };
 
 const BOOKING_STEPS = [
@@ -64,29 +68,88 @@ const BOOKING_STEPS = [
   },
 ];
 
+const FACILITIES_LIST = [
+  {
+    title: "24×7 Emergency Service",
+    subtitle: "Doctor Available 24 Hours",
+    description:
+      "Round-the-clock emergency medical attention with an on-duty doctor available 24 hours a day.",
+    icon: Ambulance,
+    href: "/contact",
+  },
+  {
+    title: "Multi-Speciality OPD",
+    subtitle: "General Physician & Specialist Doctors",
+    description:
+      "Consult experienced General Physicians and specialist doctors with structured time-slotted appointments.",
+    icon: Stethoscope,
+    href: "/doctors",
+  },
+  {
+    title: "Digital High-Frequency X-Ray",
+    subtitle: "Low Radiation & Instant Reports",
+    description:
+      "Modern low-radiation digital radiography for chest, spine, and orthopedic evaluations with instant reports.",
+    icon: Scan,
+    href: "/diagnostics/xray",
+  },
+  {
+    title: "Ultrasonography (USG) & Color Doppler",
+    subtitle: "Abdomen, Pregnancy, TVS & More",
+    description:
+      "High-clarity USG and Color Doppler imaging covering abdomen, pregnancy/obstetrics, TVS, and vascular scans.",
+    icon: Waves,
+    href: "/diagnostics/xray",
+  },
+  {
+    title: "Advanced Pathology Lab",
+    subtitle: "100+ Blood Tests, Hormones, Vitamins & Biopsy/FNAC",
+    description:
+      "Comprehensive pathology testing covering 100+ blood tests, hormone panels, vitamins, and Biopsy/FNAC.",
+    icon: FlaskConical,
+    href: "/diagnostics/blood-tests",
+  },
+  {
+    title: "ECG Facility",
+    subtitle: "Accurate Heart Checkup",
+    description:
+      "Fast and accurate 12-lead ECG heart checkup for chest pain evaluation, hypertension, and cardiac screening.",
+    icon: Activity,
+    href: "/diagnostics",
+  },
+  {
+    title: "In-House Pharmacy",
+    subtitle: "Genuine Medicines Available",
+    description:
+      "Licensed clinic pharmacy supplying genuine batch-tracked medicines with convenient Cash on Delivery.",
+    icon: Pill,
+    href: "/pharmacy",
+  },
+];
+
 const WHY_CHOOSE_ITEMS = [
   {
-    title: "Experienced Specialist Doctors",
+    title: "24×7 Emergency & Specialist OPD",
     description:
-      "Senior consultants in Cardiology, General Medicine, and Orthopedics supported by structured follow-up.",
+      "Doctor available 24 hours for emergencies alongside Multi-Speciality OPD consultations.",
     icon: Stethoscope,
   },
   {
-    title: "In-House Digital X-Ray & Lab",
+    title: "Complete Diagnostic Centre",
     description:
-      "Same-day blood test panels and low-dose digital X-rays under one roof for faster diagnosis.",
+      "Digital High-Frequency X-Ray, USG & Color Doppler, ECG, and 100+ Pathology & Biopsy/FNAC tests.",
     icon: FlaskConical,
   },
   {
-    title: "Pharmacist-Verified Medicines",
+    title: "Genuine In-House Pharmacy",
     description:
-      "Genuine batch-tracked medicines with mandatory prescription verification for restricted drugs.",
+      "Authentic batch-tracked medicines with pharmacist prescription verification.",
     icon: ShieldCheck,
   },
   {
     title: "Cash on Delivery Convenience",
     description:
-      "Pay by cash upon doorstep delivery across serviceable neighborhood PIN codes.",
+      "Order medicines online and pay by cash upon doorstep delivery in South Salmara & nearby PINs.",
     icon: Truck,
   },
 ];
@@ -109,19 +172,37 @@ export default async function HomePage() {
           <div className="space-y-6 lg:col-span-7">
             <Badge className="rounded-full bg-secondary px-3.5 py-1 text-xs font-semibold text-primary hover:bg-secondary">
               <HeartHandshake className="mr-1.5 h-3.5 w-3.5" />
-              Complete Neighborhood Healthcare Under One Roof
+              24×7 Emergency Service • Doctor Available 24 Hours
             </Badge>
 
             <h1 className="text-3xl font-extrabold tracking-tight text-clinic-navy sm:text-5xl lg:text-[3.25rem] lg:leading-[1.12]">
-              Compassionate Doctors, Same-Day Diagnostics &{" "}
-              <span className="text-primary">Verified Pharmacy</span>
+              {settings.clinicName}:{" "}
+              <span className="text-primary">
+                Multi-Speciality OPD, Diagnostic Centre &amp; Pharmacy
+              </span>
             </h1>
 
             <p className="max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Welcome to <strong>{settings.clinicName}</strong>. Book instant
-              consultations with our specialist physicians, schedule X-rays and
-              blood tests, and order genuine medicines with Cash on Delivery.
+              Serving <strong>Tumni Kawahagi Bazar, South Salmara, Assam – 783127</strong>{" "}
+              with 24×7 Emergency Care, General Physician &amp; Specialist OPD,
+              Digital High-Frequency X-Ray, USG &amp; Color Doppler, Advanced
+              Pathology Lab (100+ Blood Tests, Hormones, Vitamins &amp;
+              Biopsy/FNAC), ECG Facility, and Genuine In-House Pharmacy.
             </p>
+
+            <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-clinic-navy">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 border border-border/80 shadow-2xs">
+                <MapPin className="h-4 w-4 text-primary" />
+                {settings.address}, {settings.city}, {settings.state} – {settings.pincode}
+              </span>
+              <a
+                href={`tel:${settings.phone.replaceAll(/\s+/g, "")}`}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 border border-border/80 shadow-2xs hover:border-primary transition-colors"
+              >
+                <Phone className="h-4 w-4 text-primary" />
+                8761835091
+              </a>
+            </div>
 
             <div className="flex flex-col gap-3 pt-1 sm:flex-row">
               <Button asChild size="lg" className="h-12 px-6 text-base shadow-sm">
@@ -145,21 +226,21 @@ export default async function HomePage() {
 
             <div className="grid grid-cols-2 gap-4 pt-4 sm:grid-cols-3">
               <div className="rounded-xl border border-border/80 bg-white/90 p-3.5 shadow-2xs">
-                <div className="text-xl font-bold text-primary">3+ Specialists</div>
+                <div className="text-xl font-bold text-primary">24×7</div>
                 <div className="text-xs text-muted-foreground">
-                  Core OPD Consultants
+                  Emergency Doctor Available
                 </div>
               </div>
               <div className="rounded-xl border border-border/80 bg-white/90 p-3.5 shadow-2xs">
-                <div className="text-xl font-bold text-primary">Same-Day</div>
+                <div className="text-xl font-bold text-primary">100+ Tests</div>
                 <div className="text-xs text-muted-foreground">
-                  X-Ray & Lab Reports
+                  Pathology, X-Ray, USG &amp; ECG
                 </div>
               </div>
               <div className="col-span-2 rounded-xl border border-border/80 bg-white/90 p-3.5 shadow-2xs sm:col-span-1">
-                <div className="text-xl font-bold text-primary">100% COD</div>
+                <div className="text-xl font-bold text-primary">In-House</div>
                 <div className="text-xs text-muted-foreground">
-                  Verified Pharmacy Delivery
+                  Genuine Pharmacy (COD)
                 </div>
               </div>
             </div>
@@ -169,13 +250,57 @@ export default async function HomePage() {
             <div className="relative mx-auto max-w-lg overflow-hidden rounded-3xl border border-border/80 bg-white p-3 shadow-lg">
               <Image
                 src="/images/hero-clinic.svg"
-                alt="ClinicCare medical clinic consultation and diagnostics overview"
+                alt="Niramay Polyclinic multi-speciality OPD, diagnostics, and pharmacy"
                 width={640}
                 height={480}
                 priority
                 className="h-auto w-full rounded-2xl"
               />
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 1B. Key Facilities Overview */}
+      <section className="border-b border-border/70 bg-white py-12">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end mb-8">
+            <div>
+              <Badge variant="secondary" className="text-primary font-semibold">
+                Complete Healthcare Services
+              </Badge>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight text-clinic-navy sm:text-3xl">
+                Facilities at {settings.clinicName}
+              </h2>
+            </div>
+            <p className="text-sm text-muted-foreground max-w-md">
+              Multi-Speciality OPD, advanced imaging &amp; pathology, 24×7 emergency doctor, and genuine medicines in one place.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {FACILITIES_LIST.map((facility) => {
+              const Icon = facility.icon;
+              return (
+                <Link
+                  key={facility.title}
+                  href={facility.href}
+                  className="group rounded-2xl border border-border/80 bg-clinic-bg/60 p-5 transition-all hover:border-primary/40 hover:bg-white hover:shadow-md"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-primary group-hover:bg-primary group-hover:text-white transition-colors">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <h3 className="mt-3.5 text-base font-bold text-clinic-navy">
+                    {facility.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs font-semibold text-primary">
+                    {facility.subtitle}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    {facility.description}
+                  </p>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -187,7 +312,7 @@ export default async function HomePage() {
             <div className="overflow-hidden rounded-3xl border border-border/80 bg-white p-3 shadow-sm">
               <Image
                 src="/images/about-clinic.svg"
-                alt="ClinicCare outpatient facility and pharmacy"
+                alt="Niramay Polyclinic outpatient facility and pharmacy"
                 width={600}
                 height={420}
                 className="h-auto w-full rounded-2xl"
@@ -196,24 +321,25 @@ export default async function HomePage() {
           </div>
           <div className="space-y-5 lg:col-span-7">
             <Badge variant="secondary" className="text-primary font-semibold">
-              About ClinicCare
+              About {settings.clinicName}
             </Badge>
             <h2 className="text-2xl font-bold tracking-tight text-clinic-navy sm:text-3xl">
-              Personalised Family & Specialty Care Designed Around Your Time
+              Personalised Multi-Speciality Care in South Salmara, Assam
             </h2>
             <p className="text-base leading-relaxed text-muted-foreground">
-              Starting as a trusted neighborhood clinic with dedicated doctors in
-              General Medicine, Cardiology, and Orthopedics, ClinicCare combines
-              warm in-person clinical care with modern online appointment
-              scheduling, on-site X-ray and blood diagnostics, and a licensed
-              community pharmacy.
+              Located at Tumni Kawahagi Bazar, South Salmara, Assam – 783127,{" "}
+              {settings.clinicName} brings together 24×7 emergency doctor care,
+              General Physician &amp; specialist OPD consultations, Digital
+              High-Frequency X-Ray, Ultrasonography (USG) &amp; Color Doppler,
+              ECG, an Advanced Pathology Lab (100+ tests), and a genuine
+              In-House Pharmacy.
             </p>
             <ul className="grid gap-3 sm:grid-cols-2">
               {[
-                "Zero wait-room guesswork with time-slotted OPD",
-                "In-house digital X-ray & pathology lab",
-                "Pharmacist-checked prescription medicines",
-                "Transparent consultation fees & test pricing",
+                "24×7 Emergency Service with Doctor Available 24 Hours",
+                "Digital High-Frequency X-Ray, USG, Color Doppler & ECG",
+                "Advanced Pathology Lab (100+ Tests, Hormones, Vitamins & Biopsy/FNAC)",
+                "Genuine In-House Pharmacy with Cash on Delivery",
               ].map((point) => (
                 <li
                   key={point}
@@ -368,10 +494,10 @@ export default async function HomePage() {
                   Radiology Suite
                 </Badge>
                 <h2 className="mt-2 text-2xl font-bold tracking-tight text-clinic-navy sm:text-3xl">
-                  Digital X-Ray Services
+                  Digital High-Frequency X-Ray, USG &amp; ECG
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-                  Low-dose digital radiography with fast film & report turnaround.
+                  Low-radiation Digital X-Ray with instant reports, Ultrasonography (USG) &amp; Color Doppler (Abdomen, Pregnancy, TVS &amp; more), and accurate ECG heart checkups.
                 </p>
               </div>
               <Button asChild variant="outline">
@@ -397,11 +523,11 @@ export default async function HomePage() {
                   Pathology Lab
                 </Badge>
                 <h2 className="mt-2 text-2xl font-bold tracking-tight text-clinic-navy sm:text-3xl">
-                  Blood Test & Wellness Panels
+                  Advanced Pathology Lab (100+ Blood Tests)
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-                  Accurate blood panels including CBC, Diabetes HbA1c, Lipid,
-                  Thyroid, and Liver/Kidney profiles.
+                  100+ blood tests including CBC, Diabetes HbA1c, Lipid, Thyroid,
+                  Hormones, Vitamins, Liver/Kidney profiles &amp; Biopsy/FNAC.
                 </p>
               </div>
               <Button asChild variant="outline">
@@ -415,6 +541,97 @@ export default async function HomePage() {
               {bloodTestServices.slice(0, 3).map((service) => (
                 <DiagnosticCard key={service.id} service={service} />
               ))}
+            </div>
+          </div>
+
+          {/* Complete Diagnostic & Imaging Test Directory */}
+          <div className="rounded-3xl border border-border/80 bg-clinic-bg/70 p-6 sm:p-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end mb-6">
+              <div>
+                <Badge variant="secondary" className="text-primary font-semibold">
+                  Complete Test Menu
+                </Badge>
+                <h3 className="mt-2 text-xl font-bold text-clinic-navy sm:text-2xl">
+                  Common Blood Tests, Digital X-Ray &amp; USG / Doppler Available
+                </h3>
+              </div>
+              <Button asChild size="sm">
+                <Link href="/diagnostics/book">
+                  Book Any Test Online
+                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-3">
+              <div className="rounded-2xl border border-border/70 bg-white p-5">
+                <h4 className="font-bold text-clinic-navy text-base mb-3">
+                  1. Common Blood Tests &amp; Pathology
+                </h4>
+                <ul className="space-y-1.5 text-sm text-muted-foreground">
+                  {[
+                    "CBC (Complete Blood Count)",
+                    "Blood Sugar (Fasting, PP & Random) & HbA1c",
+                    "LFT (Liver Function Test)",
+                    "KFT / RFT (Kidney Function Test & Uric Acid)",
+                    "Lipid Profile (Cholesterol)",
+                    "Thyroid Profile (T3, T4, TSH)",
+                    "Fever Panel (Widal, Malaria, Dengue, CRP)",
+                    "Vitamins & Iron (Vitamin D, Vitamin B12, Ferritin)",
+                    "Viral Markers (HIV, HBsAg, Anti-HCV)",
+                    "Biopsy & FNAC",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-border/70 bg-white p-5">
+                <h4 className="font-bold text-clinic-navy text-base mb-3">
+                  2. Common Digital High-Frequency X-Ray
+                </h4>
+                <ul className="space-y-1.5 text-sm text-muted-foreground">
+                  {[
+                    "Chest (PA & Lateral)",
+                    "Spine (Cervical, Dorsal & L-S Spine)",
+                    "Hand, Wrist, Elbow & Shoulder",
+                    "Leg, Knee, Ankle & Foot",
+                    "Pelvis & Hip Joint",
+                    "Abdomen (Erect/Supine) & KUB",
+                    "Skull & PNS (Sinus)",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-border/70 bg-white p-5">
+                <h4 className="font-bold text-clinic-navy text-base mb-3">
+                  3. Common Ultrasonography (USG) &amp; Doppler
+                </h4>
+                <ul className="space-y-1.5 text-sm text-muted-foreground">
+                  {[
+                    "Whole Abdomen & Pelvis USG",
+                    "KUB USG (Kidney & Urinary Bladder)",
+                    "Pregnancy / Obstetric Scan (Early, NT/NB, Anomaly & Growth Scan)",
+                    "TVS (Transvaginal Sonography)",
+                    "Follicular Monitoring (Ovulation Study)",
+                    "Thyroid, Neck & Breast USG",
+                    "Color Doppler (Carotid, Leg & Scrotal)",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         </div>
@@ -459,7 +676,7 @@ export default async function HomePage() {
               Patient-First Standards
             </Badge>
             <h2 className="mt-3 text-2xl font-bold tracking-tight text-clinic-navy sm:text-3xl">
-              Why Families Trust ClinicCare
+              Why Families Trust {settings.clinicName}
             </h2>
           </div>
 
@@ -492,7 +709,7 @@ export default async function HomePage() {
           <div className="space-y-6 lg:col-span-5">
             <div>
               <Badge variant="secondary" className="text-primary font-semibold">
-                Visit ClinicCare
+                Visit {settings.clinicName}
               </Badge>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-clinic-navy sm:text-3xl">
                 Location, Timings & Contact
@@ -524,7 +741,7 @@ export default async function HomePage() {
                       Appointment & Pharmacy Desk
                     </div>
                     <div className="text-muted-foreground">
-                      {settings.phone} â€¢ Emergency: {settings.emergencyPhone}
+                      {settings.phone} • 24×7 Emergency: {settings.emergencyPhone}
                     </div>
                   </div>
                 </div>
@@ -576,7 +793,7 @@ export default async function HomePage() {
           <div className="lg:col-span-7">
             <div className="h-full min-h-[360px] overflow-hidden rounded-3xl border border-border/80 bg-white p-2 shadow-sm">
               <iframe
-                title="ClinicCare Location Map"
+                title={`${settings.clinicName} Location Map`}
                 src={settings.mapEmbedUrl}
                 className="h-full min-h-[344px] w-full rounded-2xl border-0"
                 loading="lazy"

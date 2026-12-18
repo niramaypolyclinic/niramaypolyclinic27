@@ -35,8 +35,8 @@ describe("Phase 6 online pharmacy, FEFO inventory & COD order engine", () => {
       createCodOrder({
         customerName: "Too Many Units",
         customerPhone: "9830011111",
-        deliveryAddress: "12 Sector 2, Salt Lake, Kolkata",
-        pincode: "700091",
+        deliveryAddress: "Ward 4, Tumni Kawahagi Bazar, South Salmara, Assam",
+        pincode: "783127",
         items: [{ medicineId: "med-digital-thermometer", quantity: 50 }],
       }),
       ConflictError
@@ -48,8 +48,8 @@ describe("Phase 6 online pharmacy, FEFO inventory & COD order engine", () => {
       createCodOrder({
         customerName: "Rx Missing",
         customerPhone: "9830011111",
-        deliveryAddress: "12 Sector 2, Salt Lake, Kolkata",
-        pincode: "700091",
+        deliveryAddress: "Ward 4, Tumni Kawahagi Bazar, South Salmara, Assam",
+        pincode: "783127",
         items: [{ medicineId: "med-telma-40", quantity: 1 }],
       }),
       ValidationError
@@ -58,8 +58,8 @@ describe("Phase 6 online pharmacy, FEFO inventory & COD order engine", () => {
     const rxOrder = await createCodOrder({
       customerName: "Rx Patient",
       customerPhone: "9830011111",
-      deliveryAddress: "12 Sector 2, Salt Lake, Kolkata",
-      pincode: "700091",
+      deliveryAddress: "Ward 4, Tumni Kawahagi Bazar, South Salmara, Assam",
+      pincode: "783127",
       items: [{ medicineId: "med-telma-40", quantity: 2 }],
       prescriptionFileName: "rx-cardio.pdf",
       prescriptionFileSizeBytes: 240_000,
@@ -104,8 +104,8 @@ describe("Phase 6 online pharmacy, FEFO inventory & COD order engine", () => {
     const order = await createCodOrder({
       customerName: "FEFO Buyer",
       customerPhone: "9830077777",
-      deliveryAddress: "88 Lakeview Avenue, Salt Lake, Kolkata",
-      pincode: "700091",
+      deliveryAddress: "Main Road, Tumni Kawahagi Bazar, South Salmara, Assam",
+      pincode: "783127",
       items: [{ medicineId: "med-dolo-650", quantity: 7 }],
       idempotencyKey: "dup-check-1",
     });
@@ -114,8 +114,8 @@ describe("Phase 6 online pharmacy, FEFO inventory & COD order engine", () => {
     const duplicateOrder = await createCodOrder({
       customerName: "FEFO Buyer",
       customerPhone: "9830077777",
-      deliveryAddress: "88 Lakeview Avenue, Salt Lake, Kolkata",
-      pincode: "700091",
+      deliveryAddress: "Main Road, Tumni Kawahagi Bazar, South Salmara, Assam",
+      pincode: "783127",
       items: [{ medicineId: "med-dolo-650", quantity: 7 }],
       idempotencyKey: "dup-check-1",
     });

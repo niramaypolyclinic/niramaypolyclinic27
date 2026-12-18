@@ -8,7 +8,7 @@ import { getClinicSettings } from "@/lib/cached-public-catalog";
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Reach ClinicCare for appointments, X-ray & blood test timings, pharmacy delivery, and clinic directions.",
+    "Reach Niramay Polyclinic at Tumni Kawahagi Bazar, South Salmara, Assam – 783127. Call 8761835091 for 24×7 emergency, OPD appointments, X-ray, USG, ECG, pathology & pharmacy.",
 };
 
 export default async function ContactPage() {
@@ -21,7 +21,7 @@ export default async function ContactPage() {
           Get in Touch
         </Badge>
         <h1 className="text-3xl font-extrabold tracking-tight text-clinic-navy sm:text-4xl">
-          Contact ClinicCare
+          Contact {settings.clinicName}
         </h1>
         <p className="text-base text-muted-foreground">
           Have a question about doctor availability, lab preparation, or medicine
@@ -87,7 +87,7 @@ export default async function ContactPage() {
 
           <div className="overflow-hidden rounded-3xl border border-border bg-white p-2 shadow-sm">
             <iframe
-              title="ClinicCare Map"
+              title={`${settings.clinicName} Location Map`}
               src={settings.mapEmbedUrl}
               className="h-72 w-full rounded-2xl border-0"
               loading="lazy"

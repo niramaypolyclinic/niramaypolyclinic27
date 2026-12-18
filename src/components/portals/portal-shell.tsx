@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -11,8 +12,8 @@ import {
   Building2,
   Calendar,
   CalendarCheck,
+  ChevronRight,
   ClipboardList,
-  Cross,
   ExternalLink,
   FlaskConical,
   LayoutDashboard,
@@ -21,7 +22,6 @@ import {
   Package,
   Pill,
   Settings,
-  ShieldAlert,
   ShieldCheck,
   Stethoscope,
   Users,
@@ -76,128 +76,213 @@ export interface PortalNavItem {
   href: string;
   label: string;
   icon: PortalNavIcon;
+  section?: string;
 }
 
 export function PortalShell({
   portalName,
   roleLabel,
   navItems,
+  notificationsHref,
   children,
 }: {
   portalName: string;
   roleLabel: string;
   navItems: PortalNavItem[];
+  notificationsHref?: string;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const activeItem = navItems.find(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+  );
+
+  // Group items by optional section while preserving declaration order
+  const groupedSections: { section: string | null; items: PortalNavItem[] }[] =
+    [];
+  for (const item of navItems) {
+    const sec = item.section ?? null;
+    const last = groupedSections[groupedSections.length - 1];
+    if (last && last.section === sec) {
+      last.items.push(item);
+    } else {
+      groupedSections.push({ section: sec, items: [item] });
+    }
+  }
+
   const renderLinks = (onNavigate?: () => void) => (
-    <nav className="space-y-1">
-      {navItems.map((item) => {
-        const Icon = ICON_MAP[item.icon] ?? LayoutDashboard;
-        const active =
-          pathname === item.href || pathname.startsWith(`${item.href}/`);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            className={cn(
-              "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
-              active
-                ? "bg-primary text-white shadow-xs"
-                : "text-clinic-navy/80 hover:bg-secondary/60 hover:text-clinic-navy"
-            )}
-          >
-            <Icon className="h-4 w-4 shrink-0" />
-            <span>{item.label}</span>
-          </Link>
-        );
-      })}
+    <nav className="space-y-5">
+      {groupedSections.map((group, idx) => (
+        <div key={group.section ?? `group-${idx}`} className="space-y-1">
+          {group.section && (
+            <div className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80">
+              {group.section}
+            </div>
+          )}
+          {group.items.map((item) => {
+            const Icon = ICON_MAP[item.icon] ?? LayoutDashboard;
+            const active =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onNavigate}
+                className={cn(
+                  "group flex items-center justify-between gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all",
+                  active
+                    ? "bg-primary text-white shadow-sm shadow-primary/20"
+                    : "text-clinic-navy/80 hover:bg-secondary/70 hover:text-clinic-navy"
+                )}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon
+                    className={cn(
+                      "h-4 w-4 shrink-0 transition-colors",
+                      active
+                        ? "text-white"
+                        : "text-muted-foreground group-hover:text-primary"
+                    )}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {active && (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/80" />
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 
+  const brandHeader = (
+    <Link href="/" className="flex items-center gap-2 min-w-0">
+      <div className="overflow-hidden rounded-lg border border-border/70 bg-white p-0.5 shadow-2xs shrink-0">
+        <Image
+          src="/LOGO.jpeg"
+          alt="Niramay Polyclinic Logo"
+          width={132}
+          height={38}
+          className="h-8 w-auto rounded-md object-contain"
+          priority
+        />
+      </div>
+    </Link>
+  );
+
   return (
-    <div className="flex min-h-screen bg-clinic-bg">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-white lg:flex">
-        <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white">
-            <Cross className="h-4.5 w-4.5" />
-          </span>
-          <div className="leading-tight">
-            <span className="block text-base font-bold text-clinic-navy">
-              ClinicCare
-            </span>
-            <span className="block text-[11px] font-medium text-primary">
-              {portalName}
-            </span>
-          </div>
+    <div className="min-h-screen bg-[#f4f7fa]">
+      {/* Fixed Desktop Sidebar */}
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col border-r border-border/80 bg-white">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-border/70 px-4">
+          {brandHeader}
+          <Badge
+            variant="secondary"
+            className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-primary"
+          >
+            {portalName.split(" ")[0]}
+          </Badge>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">{renderLinks()}</div>
+        <div className="flex-1 overflow-y-auto px-3 py-4">{renderLinks()}</div>
 
-        <div className="border-t border-border p-4 space-y-2 text-xs">
-          <div className="text-muted-foreground">Switch Preview Portal:</div>
-          <div className="flex flex-wrap gap-1.5">
-            <Link
-              href="/patient/dashboard"
-              className="rounded-md border border-border px-2 py-1 hover:bg-muted"
-            >
-              Patient
-            </Link>
-            <Link
-              href="/doctor/dashboard"
-              className="rounded-md border border-border px-2 py-1 hover:bg-muted"
-            >
-              Doctor
-            </Link>
-            <Link
-              href="/admin/dashboard"
-              className="rounded-md border border-border px-2 py-1 hover:bg-muted"
-            >
-              Admin
-            </Link>
+        <div className="shrink-0 border-t border-border/70 p-3">
+          <div className="rounded-xl bg-gradient-to-br from-secondary/80 to-clinic-bg p-3 border border-primary/15">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-clinic-navy">
+                Niramay Polyclinic
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Live
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+              Tumni Kawahagi Bazar, Assam – 783127
+            </p>
+            <p className="mt-0.5 text-[11px] font-semibold text-primary">
+              24×7 Helpline: +91 8761835091
+            </p>
           </div>
         </div>
       </aside>
 
-      {/* Main Column */}
-      <div className="flex flex-1 flex-col min-w-0">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-white/95 px-4 backdrop-blur sm:px-6">
-          <div className="flex items-center gap-3">
+      {/* Scrollable Main Column */}
+      <div className="flex min-h-screen flex-col lg:pl-64">
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border/80 bg-white/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <Button
                   variant="outline"
                   size="icon"
-                  className="lg:hidden"
+                  className="lg:hidden shrink-0 rounded-xl"
                   aria-label="Open portal navigation"
                 >
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-72">
-                <SheetHeader className="border-b pb-4 text-left">
-                  <SheetTitle className="text-clinic-navy">
-                    {portalName}
+              <SheetContent side="left" className="w-72 p-0 flex flex-col">
+                <SheetHeader className="border-b border-border/70 px-4 py-4 text-left">
+                  <SheetTitle className="flex items-center gap-2">
+                    {brandHeader}
                   </SheetTitle>
                 </SheetHeader>
-                <div className="mt-4">
+                <div className="flex-1 overflow-y-auto px-3.5 py-4">
                   {renderLinks(() => setMobileOpen(false))}
                 </div>
               </SheetContent>
             </Sheet>
-            <Badge variant="secondary" className="text-primary font-semibold">
-              {roleLabel}
-            </Badge>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="font-medium text-primary">{portalName}</span>
+                <span>/</span>
+                <span className="truncate font-medium text-clinic-navy">
+                  {activeItem?.label ?? "Overview"}
+                </span>
+              </div>
+              <div className="hidden sm:flex items-center gap-2 mt-0.5">
+                <Badge
+                  variant="secondary"
+                  className="rounded-md bg-secondary/80 px-2 py-0 text-[11px] font-semibold text-primary"
+                >
+                  {roleLabel}
+                </Badge>
+                <span className="text-[11px] text-muted-foreground">
+                  Asia/Kolkata (IST) • PostgreSQL Active
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <Button asChild variant="outline" size="sm">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            {notificationsHref && (
+              <Button
+                asChild
+                variant="outline"
+                size="icon"
+                className="rounded-xl"
+                aria-label="Notifications"
+              >
+                <Link href={notificationsHref}>
+                  <Bell className="h-4 w-4 text-clinic-navy" />
+                </Link>
+              </Button>
+            )}
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-xl"
+            >
               <Link href="/">
-                Public Site
+                <span className="hidden sm:inline">Public Website</span>
+                <span className="sm:hidden">Site</span>
                 <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
               </Link>
             </Button>
@@ -205,24 +290,14 @@ export function PortalShell({
               type="button"
               variant="ghost"
               size="sm"
+              className="rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10"
               onClick={() => signOut({ callbackUrl: "/auth/login" })}
             >
-              <LogOut className="mr-1.5 h-3.5 w-3.5" />
-              Logout
+              <LogOut className="mr-1.5 h-4 w-4" />
+              <span className="hidden sm:inline">Logout</span>
             </Button>
           </div>
         </header>
-
-        <div className="border-b border-amber-200 bg-amber-50/90 px-4 py-2 text-xs text-amber-900 sm:px-6">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-            <span>
-              <strong>Operational Preview Mode:</strong> Interactive logic &
-              validations run against the runtime store; PostgreSQL persistence &
-              Auth.js role locking activate when Phase 2 is completed.
-            </span>
-          </span>
-        </div>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>

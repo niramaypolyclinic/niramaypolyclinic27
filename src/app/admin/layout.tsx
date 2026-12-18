@@ -5,29 +5,96 @@ import {
 } from "@/components/portals/portal-shell";
 
 const ADMIN_NAV: PortalNavItem[] = [
-  { href: "/admin/dashboard", label: "Dashboard", icon: "LayoutDashboard" },
-  { href: "/admin/departments", label: "Departments", icon: "Building2" },
-  { href: "/admin/doctors", label: "Doctors", icon: "Stethoscope" },
-  { href: "/admin/schedules", label: "Doctor Schedules", icon: "Calendar" },
-  { href: "/admin/appointments", label: "Appointments", icon: "CalendarCheck" },
-  { href: "/admin/patients", label: "Patients & Customers", icon: "Users" },
+  {
+    href: "/admin/dashboard",
+    label: "Dashboard",
+    icon: "LayoutDashboard",
+    section: "Overview",
+  },
+  {
+    href: "/admin/reports",
+    label: "Reports & CSV",
+    icon: "BarChart3",
+    section: "Overview",
+  },
+  {
+    href: "/admin/appointments",
+    label: "Appointments",
+    icon: "CalendarCheck",
+    section: "Clinic Operations",
+  },
+  {
+    href: "/admin/doctors",
+    label: "Doctors",
+    icon: "Stethoscope",
+    section: "Clinic Operations",
+  },
+  {
+    href: "/admin/schedules",
+    label: "Doctor Schedules",
+    icon: "Calendar",
+    section: "Clinic Operations",
+  },
+  {
+    href: "/admin/departments",
+    label: "Departments",
+    icon: "Building2",
+    section: "Clinic Operations",
+  },
+  {
+    href: "/admin/patients",
+    label: "Patients & Customers",
+    icon: "Users",
+    section: "Clinic Operations",
+  },
   {
     href: "/admin/diagnostic-services",
     label: "Diagnostic Services",
     icon: "Activity",
+    section: "Diagnostics Centre",
   },
   {
     href: "/admin/diagnostics",
-    label: "X-Ray & Blood Bookings",
+    label: "X-Ray, USG & Lab Bookings",
     icon: "FlaskConical",
+    section: "Diagnostics Centre",
   },
-  { href: "/admin/medicines", label: "Medicines & Categories", icon: "Pill" },
-  { href: "/admin/inventory", label: "Inventory & Batches", icon: "Package" },
-  { href: "/admin/orders", label: "Pharmacy Orders (COD)", icon: "ClipboardList" },
-  { href: "/admin/notifications", label: "Notifications", icon: "Bell" },
-  { href: "/admin/reports", label: "Reports & CSV", icon: "BarChart3" },
-  { href: "/admin/staff", label: "Staff & Audit Logs", icon: "ShieldCheck" },
-  { href: "/admin/settings", label: "Clinic & Web Settings", icon: "Settings" },
+  {
+    href: "/admin/medicines",
+    label: "Medicines & Categories",
+    icon: "Pill",
+    section: "In-House Pharmacy",
+  },
+  {
+    href: "/admin/inventory",
+    label: "Inventory & Batches",
+    icon: "Package",
+    section: "In-House Pharmacy",
+  },
+  {
+    href: "/admin/orders",
+    label: "Pharmacy Orders (COD)",
+    icon: "ClipboardList",
+    section: "In-House Pharmacy",
+  },
+  {
+    href: "/admin/notifications",
+    label: "Notifications",
+    icon: "Bell",
+    section: "System & Settings",
+  },
+  {
+    href: "/admin/staff",
+    label: "Staff & Audit Logs",
+    icon: "ShieldCheck",
+    section: "System & Settings",
+  },
+  {
+    href: "/admin/settings",
+    label: "Clinic & Web Settings",
+    icon: "Settings",
+    section: "System & Settings",
+  },
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -36,6 +103,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       portalName="Admin & Pharmacy"
       roleLabel="Clinic Admin"
       navItems={ADMIN_NAV}
+      notificationsHref="/admin/notifications"
     >
       {children}
     </PortalShell>

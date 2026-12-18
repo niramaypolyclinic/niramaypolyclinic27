@@ -68,17 +68,17 @@ describe("Phase 8 admin management, analytics, CSV reports & settings", () => {
 
   it("applies updated clinic serviceable PIN codes to COD checkout immediately", async () => {
     await updateClinicSettingsAdmin({
-      serviceablePincodes: ["700091", "700001"],
+      serviceablePincodes: ["783127", "783301"],
     });
 
     const order = await createCodOrder({
       customerName: "New PIN Customer",
       customerPhone: "9830011122",
-      deliveryAddress: "10 Dalhousie Square, Kolkata",
-      pincode: "700001",
+      deliveryAddress: "Tumni Kawahagi Bazar, South Salmara, Assam",
+      pincode: "783301",
       items: [{ medicineId: "med-dolo-650", quantity: 1 }],
     });
-    assert.equal(order.pincode, "700001");
+    assert.equal(order.pincode, "783301");
   });
 
   it("computes analytics KPIs and exports RFC-4180 CSV reports", async () => {

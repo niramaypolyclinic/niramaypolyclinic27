@@ -15,7 +15,7 @@ describe("Phase 3 public catalog service", () => {
   it("loads clinic settings configured for Asia/Kolkata and COD delivery", async () => {
     const settings = await getClinicSettings();
     assert.equal(settings.timezone, "Asia/Kolkata");
-    assert.ok(settings.serviceablePincodes.includes("700091"));
+    assert.ok(settings.serviceablePincodes.includes("783127"));
     assert.ok(settings.deliveryCharge > 0);
   });
 

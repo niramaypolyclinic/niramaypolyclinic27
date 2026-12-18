@@ -1252,6 +1252,37 @@ export async function getAdminAnalytics(now: Date = new Date()) {
       pharmacySalesTrend,
       orderStatusDistribution,
     },
+    recentAppointments: appointments.slice(0, 5).map((a) => ({
+      id: a.id,
+      bookingCode: a.bookingCode,
+      patientName: a.patientName,
+      doctorName: a.doctorName,
+      departmentName: a.departmentName,
+      appointmentDate: a.appointmentDate,
+      slotLabel: a.slotLabel,
+      status: a.status,
+      fee: a.consultationFee,
+    })),
+    recentOrders: orders.slice(0, 5).map((o) => ({
+      id: o.id,
+      orderNumber: o.orderNumber,
+      customerName: o.customerName,
+      pincode: o.pincode,
+      totalAmount: o.totalAmount,
+      orderStatus: o.orderStatus,
+      paymentStatus: o.paymentStatus,
+      createdAt: o.createdAt,
+    })),
+    lowStockAlerts: medicines
+      .filter((m) => m.isActive && m.stockQuantity <= 30)
+      .sort((a, b) => a.stockQuantity - b.stockQuantity)
+      .slice(0, 5)
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        sku: m.sku,
+        stockQuantity: m.stockQuantity,
+      })),
   };
 }
 

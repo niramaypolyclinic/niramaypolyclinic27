@@ -129,7 +129,7 @@ export function LoginForm() {
       <CardHeader className="space-y-1">
         <CardTitle className="flex items-center gap-2 text-2xl font-bold text-clinic-navy">
           <Lock className="h-5 w-5 text-primary" />
-          Sign in to ClinicCare
+          Sign in to Niramay Polyclinic
         </CardTitle>
         <p className="text-sm text-muted-foreground">
           Access your patient, doctor, or clinic staff dashboard.
@@ -225,7 +225,7 @@ export function LoginForm() {
           </div>
         </div>
         <Link href="/" className="text-xs hover:text-clinic-navy hover:underline">
-          ← Back to ClinicCare Website
+          ← Back to Niramay Polyclinic Website
         </Link>
       </CardFooter>
     </Card>
@@ -301,8 +301,8 @@ export function RegisterForm() {
           Patient Registration
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Create your ClinicCare account to manage appointments, diagnostics, and
-          pharmacy orders.
+          Create your Niramay Polyclinic account to manage appointments,
+          diagnostics, and pharmacy orders.
         </p>
       </CardHeader>
       <CardContent>
@@ -402,8 +402,8 @@ export function RegisterForm() {
                 htmlFor="reg-dpdp"
                 className="font-normal leading-relaxed text-clinic-navy"
               >
-                I consent to ClinicCare processing my contact and booking details
-                in accordance with the{" "}
+                I consent to Niramay Polyclinic processing my contact and booking
+                details in accordance with the{" "}
                 <Link href="/privacy-policy" className="text-primary underline">
                   Privacy Policy
                 </Link>{" "}
@@ -467,7 +467,7 @@ export function RegisterForm() {
           </Link>
         </div>
         <Link href="/" className="text-xs hover:text-clinic-navy hover:underline">
-          ← Back to ClinicCare Website
+          ← Back to Niramay Polyclinic Website
         </Link>
       </CardFooter>
     </Card>

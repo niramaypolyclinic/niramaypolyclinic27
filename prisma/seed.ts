@@ -290,6 +290,18 @@ async function main() {
     }
 
     // 5. Diagnostic Services
+    await prisma.diagnosticService.deleteMany({
+      where: {
+        slug: {
+          in: [
+            "ultrasonography-usg-color-doppler",
+            "liver-kidney-function-panel",
+            "hormones-vitamins-biopsy-fnac",
+          ],
+        },
+        bookings: { none: {} },
+      },
+    });
     for (const srv of PREVIEW_DIAGNOSTIC_SERVICES) {
       await prisma.diagnosticService.upsert({
         where: { slug: srv.slug },

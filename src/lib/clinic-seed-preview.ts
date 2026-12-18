@@ -13,28 +13,32 @@ import type {
  * PostgreSQL via Prisma instead of reading from this preview module.
  */
 export const PREVIEW_CLINIC_SETTINGS: ClinicPublicSettings = {
-  clinicName: "ClinicCare Medical Centre & Pharmacy",
-  tagline: "Trusted Multispecialty Consultations, Diagnostics & Verified Pharmacy",
-  phone: "+91 98300 41250",
-  emergencyPhone: "+91 98300 41299",
-  whatsappNumber: "+91 98300 41250",
-  email: "care@cliniccare.in",
-  address: "42 Lakeview Avenue, Sector 2, Salt Lake",
-  city: "Kolkata",
-  state: "West Bengal",
-  pincode: "700091",
+  clinicName: "Niramay Polyclinic",
+  tagline: "Multi-Speciality OPD, Diagnostic Centre & Pharmacy",
+  phone: "+91 8761835091",
+  emergencyPhone: "+91 8761835091 (24×7)",
+  whatsappNumber: "+91 8761835091",
+  email: "care@niramaypolyclinic.in",
+  address: "Tumni Kawahagi Bazar",
+  city: "South Salmara",
+  state: "Assam",
+  pincode: "783127",
   timezone: "Asia/Kolkata",
   openingHours: [
-    { days: "Monday - Saturday", hours: "8:00 AM - 9:00 PM" },
-    { days: "Sunday", hours: "9:00 AM - 2:00 PM (Morning OPD & Pharmacy)" },
-    { days: "Diagnostics Lab & X-Ray", hours: "7:30 AM - 7:30 PM (Mon - Sat)" },
+    { days: "24×7 Emergency Service", hours: "Doctor Available 24 Hours" },
+    { days: "Multi-Speciality OPD & Pharmacy", hours: "8:00 AM - 9:00 PM (Mon - Sun)" },
+    {
+      days: "X-Ray, USG, ECG & Pathology Lab",
+      hours: "7:30 AM - 8:00 PM (Mon - Sat), 8:00 AM - 2:00 PM (Sun)",
+    },
   ],
   mapEmbedUrl:
-    "https://www.openstreetmap.org/export/embed.html?bbox=88.395%2C22.570%2C88.435%2C22.595&layer=mapnik",
-  mapDirectionsUrl: "https://maps.google.com/?q=Salt+Lake+Sector+2+Kolkata+700091",
+    "https://www.google.com/maps?q=Tumni+Kawahagi+Bazar,+South+Salmara,+Assam+783127&output=embed",
+  mapDirectionsUrl:
+    "https://maps.google.com/?q=Tumni+Kawahagi+Bazar+South+Salmara+Assam+783127",
   deliveryCharge: 40,
   freeDeliveryThreshold: 500,
-  serviceablePincodes: ["700091", "700064", "700097", "700098", "700102", "700106"],
+  serviceablePincodes: ["783127", "783128", "783131", "783135", "783301", "783339"],
   cancellationPolicyHours: 4,
   socialLinks: {
     facebook: "https://facebook.com",
@@ -232,63 +236,285 @@ export const PREVIEW_DOCTORS: PublicDoctor[] = [
 ];
 
 export const PREVIEW_DIAGNOSTIC_SERVICES: PublicDiagnosticService[] = [
+  // --- Common Digital High-Frequency X-Ray ---
   {
     id: "diag-chest-xray",
     slug: "chest-xray-pa-view",
-    name: "Digital Chest X-Ray (PA View)",
+    name: "Chest X-Ray (PA & Lateral)",
     category: "X_RAY",
     price: 450,
     discountedPrice: 390,
     shortDescription:
-      "High-resolution low-dose digital chest radiography for lung, heart, and rib evaluation.",
+      "Digital high-frequency low-radiation chest radiography (PA & Lateral) with instant reports.",
     description:
-      "Low-radiation digital chest X-ray performed by certified radiology technicians to assess respiratory infections, chronic cough, cardiac silhouette, and chest trauma.",
+      "Low-radiation digital high-frequency chest X-ray (PA & Lateral views) for lung infections, cough, cardiac silhouette, and chest trauma evaluation.",
     preparationInstructions:
       "Remove metal jewelry, chains, and watches around the chest/neck area. Inform staff if pregnant.",
-    reportTurnaround: "Film & report within 2 hours",
-    operatingHours: "8:00 AM - 7:30 PM (Mon - Sat)",
+    reportTurnaround: "Instant digital film & report",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
     imageUrl: "/images/diagnostics/xray.svg",
     isActive: true,
   },
   {
     id: "diag-spine-xray",
     slug: "lumbosacral-spine-xray",
-    name: "Spine X-Ray (Cervical / Lumbar AP & Lateral)",
+    name: "Spine X-Ray (Cervical, Dorsal & L-S Spine)",
     category: "X_RAY",
     price: 700,
     discountedPrice: 620,
     shortDescription:
-      "Two-view digital spine imaging for back pain, disc space narrowing, and posture alignment.",
+      "Digital high-frequency imaging of Cervical, Dorsal & Lumbosacral (L-S) spine.",
     description:
-      "Detailed anteroposterior and lateral views of the cervical or lumbar spine supporting orthopedic assessment of back pain, stiffness, and injury.",
+      "Detailed anteroposterior and lateral digital views of the Cervical, Dorsal, or L-S spine supporting orthopedic assessment of back/neck pain and injury.",
     preparationInstructions:
       "Wear loose, metal-free clothing if possible. No fasting required.",
-    reportTurnaround: "Film & report within 3 hours",
+    reportTurnaround: "Instant digital film & report",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-upper-limb-xray",
+    slug: "hand-wrist-leg-xray",
+    name: "Hand, Wrist, Elbow & Shoulder X-Ray",
+    category: "X_RAY",
+    price: 500,
+    discountedPrice: 440,
+    shortDescription:
+      "Targeted high-frequency upper-limb X-ray for fractures, dislocations, and joint pain.",
+    description:
+      "Rapid orthopedic digital X-ray for Hand, Wrist, Elbow, and Shoulder injuries with immediate film & report for your consulting doctor.",
+    preparationInstructions:
+      "Remove rings, bangles, watches, or metallic braces on the affected arm.",
+    reportTurnaround: "Instant digital film & report",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-lower-limb-xray",
+    slug: "leg-knee-ankle-foot-xray",
+    name: "Leg, Knee, Ankle & Foot X-Ray",
+    category: "X_RAY",
+    price: 500,
+    discountedPrice: 440,
+    shortDescription:
+      "Digital lower-limb radiography for fractures, sprains, knee arthritis, and ankle/foot pain.",
+    description:
+      "High-clarity digital X-ray for Leg, Knee, Ankle, and Foot evaluations with low radiation exposure.",
+    preparationInstructions:
+      "Remove anklets or metallic splints/footwear on the affected leg.",
+    reportTurnaround: "Instant digital film & report",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-pelvis-hip-xray",
+    slug: "pelvis-hip-joint-xray",
+    name: "Pelvis & Hip Joint X-Ray",
+    category: "X_RAY",
+    price: 600,
+    discountedPrice: 520,
+    shortDescription:
+      "High-frequency digital Pelvis and Hip Joint radiography for trauma, arthritis, and hip pain.",
+    description:
+      "Low-radiation digital imaging of the pelvis and bilateral hip joints for orthopedic and emergency evaluation.",
+    preparationInstructions:
+      "Wear metal-free lower garments. Inform staff if pregnant.",
+    reportTurnaround: "Instant digital film & report",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-abdomen-kub-xray",
+    slug: "abdomen-erect-supine-kub-xray",
+    name: "Abdomen (Erect/Supine) & KUB X-Ray",
+    category: "X_RAY",
+    price: 550,
+    discountedPrice: 480,
+    shortDescription:
+      "Digital Abdomen (Erect/Supine) and KUB X-ray for renal stones and acute abdominal evaluation.",
+    description:
+      "High-frequency abdominal and KUB radiography performed in erect or supine position for acute abdominal pain and urinary tract stone screening.",
+    preparationInstructions:
+      "Remove belts or metallic waist accessories. Inform staff if pregnant.",
+    reportTurnaround: "Instant digital film & report",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-skull-pns-xray",
+    slug: "skull-pns-sinus-xray",
+    name: "Skull & PNS (Sinus) X-Ray",
+    category: "X_RAY",
+    price: 500,
+    discountedPrice: 450,
+    shortDescription:
+      "Digital Skull and Paranasal Sinus (PNS) views for sinusitis, headache, and facial trauma.",
+    description:
+      "High-resolution low-dose digital radiography for Skull and Paranasal Sinuses (PNS) supporting ENT and neurological evaluation.",
+    preparationInstructions:
+      "Remove earrings, hairpins, spectacles, and metallic dentures prior to imaging.",
+    reportTurnaround: "Instant digital film & report",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+
+  // --- Common Ultrasonography (USG) & Doppler + ECG ---
+  {
+    id: "diag-usg-whole-abdomen",
+    slug: "whole-abdomen-pelvis-usg",
+    name: "Whole Abdomen & Pelvis USG",
+    category: "X_RAY",
+    price: 1000,
+    discountedPrice: 850,
+    shortDescription:
+      "Detailed ultrasound evaluation of liver, gallbladder, pancreas, spleen, kidneys, and pelvis.",
+    description:
+      "High-resolution Whole Abdomen & Pelvis Ultrasonography (USG) for fatty liver, gallstones, abdominal pain, and pelvic assessment.",
+    preparationInstructions:
+      "6 hours fasting required before scan. Drink 3-4 glasses of water 1 hour prior for pelvic view.",
+    reportTurnaround: "Instant printed USG report",
     operatingHours: "8:00 AM - 7:30 PM (Mon - Sat)",
     imageUrl: "/images/diagnostics/xray.svg",
     isActive: true,
   },
   {
-    id: "diag-limb-xray",
-    slug: "hand-wrist-leg-xray",
-    name: "Hand / Wrist / Leg / Knee X-Ray",
+    id: "diag-usg-kub",
+    slug: "kub-usg",
+    name: "KUB USG (Kidney & Urinary Bladder)",
     category: "X_RAY",
-    price: 500,
+    price: 800,
+    discountedPrice: 700,
     shortDescription:
-      "Targeted digital X-ray for suspected fractures, sprains, joint pain, and arthritis grading.",
+      "Targeted ultrasound scan for kidneys, ureters, and urinary bladder (stones, UTI, prostate).",
     description:
-      "Rapid orthopedic extremity X-ray with immediate digital review available for your consulting doctor.",
+      "Focused KUB Ultrasonography evaluating kidney size, hydronephrosis, renal/ureteric calculi, bladder wall, and post-void residual volume.",
     preparationInstructions:
-      "Remove rings, watches, or metallic braces on the affected limb.",
-    reportTurnaround: "Film & report within 90 minutes",
+      "Full bladder required: drink 4 glasses of water 1 hour before scan and avoid urinating.",
+    reportTurnaround: "Instant printed USG report",
     operatingHours: "8:00 AM - 7:30 PM (Mon - Sat)",
     imageUrl: "/images/diagnostics/xray.svg",
     isActive: true,
   },
+  {
+    id: "diag-usg-pregnancy",
+    slug: "pregnancy-obstetric-scan-usg",
+    name: "Pregnancy / Obstetric Scan (Early, NT/NB, Anomaly & Growth Scan)",
+    category: "X_RAY",
+    price: 1200,
+    discountedPrice: 1050,
+    shortDescription:
+      "Comprehensive obstetric USG: Early viability, NT/NB, Level-II Anomaly, and Fetal Growth scans.",
+    description:
+      "Dedicated pregnancy ultrasound monitoring covering early dating/viability, 11-14 week NT/NB, 18-22 week Anomaly scan, and third-trimester Fetal Growth & liquor assessment.",
+    preparationInstructions:
+      "Carry previous pregnancy reports/prescriptions. Full bladder needed for early (<12 weeks) scans.",
+    reportTurnaround: "Instant printed USG report & film",
+    operatingHours: "8:00 AM - 7:30 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-usg-tvs",
+    slug: "tvs-transvaginal-sonography",
+    name: "TVS (Transvaginal Sonography)",
+    category: "X_RAY",
+    price: 1100,
+    discountedPrice: 950,
+    shortDescription:
+      "High-resolution internal pelvic ultrasound for uterus, endometrium, and ovarian evaluation.",
+    description:
+      "Precision Transvaginal Sonography (TVS) with strict hygiene and female attendant support for gynecological and early pregnancy assessment.",
+    preparationInstructions:
+      "Empty your urinary bladder immediately before the scan. No fasting required.",
+    reportTurnaround: "Instant printed USG report",
+    operatingHours: "8:00 AM - 7:30 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-usg-follicular",
+    slug: "follicular-monitoring-ovulation-study",
+    name: "Follicular Monitoring (Ovulation Study)",
+    category: "X_RAY",
+    price: 900,
+    discountedPrice: 750,
+    shortDescription:
+      "Serial ultrasound tracking of ovarian follicle growth and endometrial thickness.",
+    description:
+      "Specialized fertility and ovulation tracking USG performed across cycle days to assess dominant follicle maturation and ovulation timing.",
+    preparationInstructions:
+      "Carry cycle day dates and gynecologist prescription. Empty bladder if TVS is advised.",
+    reportTurnaround: "Instant serial tracking report",
+    operatingHours: "8:00 AM - 7:30 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-usg-small-parts",
+    slug: "thyroid-neck-breast-usg",
+    name: "Thyroid, Neck & Breast USG",
+    category: "X_RAY",
+    price: 1000,
+    discountedPrice: 880,
+    shortDescription:
+      "High-frequency superficial ultrasound for thyroid nodules, neck lymph nodes, and breast lumps.",
+    description:
+      "High-frequency linear-probe Ultrasonography for Thyroid gland, Neck swellings, salivary glands, and Breast evaluation.",
+    preparationInstructions:
+      "No fasting required. Avoid applying powder or lotion on the neck/chest area.",
+    reportTurnaround: "Instant printed USG report",
+    operatingHours: "8:00 AM - 7:30 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-color-doppler",
+    slug: "color-doppler-carotid-leg-scrotal",
+    name: "Color Doppler (Carotid, Leg & Scrotal)",
+    category: "X_RAY",
+    price: 1600,
+    discountedPrice: 1350,
+    shortDescription:
+      "Vascular Color Doppler studies for Carotid arteries, Lower/Upper Limb (DVT/Varicose), and Scrotal flow.",
+    description:
+      "Advanced Color & Spectral Doppler ultrasonography evaluating blood flow in Carotid neck vessels, Leg arterial/venous systems (DVT/varicose veins), and Scrotal circulation.",
+    preparationInstructions:
+      "No fasting required for limb, carotid, or scrotal Doppler. Carry prior prescriptions.",
+    reportTurnaround: "Instant printed Doppler report",
+    operatingHours: "8:00 AM - 7:30 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-ecg-checkup",
+    slug: "digital-ecg-heart-checkup",
+    name: "12-Lead Digital ECG (Heart Checkup)",
+    category: "X_RAY",
+    price: 300,
+    discountedPrice: 250,
+    shortDescription:
+      "Accurate 12-lead ECG facility for chest pain, palpitation, and routine cardiac screening.",
+    description:
+      "Fast and accurate computerized 12-lead Electrocardiogram (ECG) facility available alongside 24×7 emergency doctor support and cardiology consultations.",
+    preparationInstructions:
+      "No fasting required. Avoid applying oily lotions on the chest before the test.",
+    reportTurnaround: "Immediate ECG trace & doctor review",
+    operatingHours: "Open 24×7 Emergency & OPD Hours",
+    imageUrl: "/images/diagnostics/xray.svg",
+    isActive: true,
+  },
+
+  // --- Common Blood Tests & Pathology ---
   {
     id: "diag-cbc",
     slug: "complete-blood-count-cbc",
-    name: "Complete Blood Count (CBC)",
+    name: "CBC (Complete Blood Count)",
     category: "BLOOD_TEST",
     price: 350,
     discountedPrice: 290,
@@ -298,44 +524,78 @@ export const PREVIEW_DIAGNOSTIC_SERVICES: PublicDiagnosticService[] = [
       "Automated hematology panel evaluating red blood cells, white blood cells, hemoglobin, hematocrit, and platelet counts.",
     preparationInstructions:
       "No fasting required. Stay well hydrated before sample collection.",
-    reportTurnaround: "Same-day report (4-6 hours)",
-    operatingHours: "7:30 AM - 7:00 PM (Mon - Sat), 8:00 AM - 12:30 PM (Sun)",
+    reportTurnaround: "Same-day report (3-4 hours)",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat), 8:00 AM - 2:00 PM (Sun)",
     imageUrl: "/images/diagnostics/blood-test.svg",
     isActive: true,
   },
   {
     id: "diag-blood-sugar",
     slug: "fasting-blood-sugar-hba1c",
-    name: "Blood Sugar (Fasting) + HbA1c",
+    name: "Blood Sugar (Fasting, PP & Random) & HbA1c",
     category: "BLOOD_TEST",
     price: 550,
     discountedPrice: 480,
     shortDescription:
-      "Accurate glucose and 3-month average HbA1c monitoring for diabetes diagnosis and control.",
+      "Fasting, Post-Prandial (PP), Random glucose & 3-month average HbA1c diabetes monitoring.",
     description:
-      "Combines fasting plasma glucose with glycated hemoglobin (HbA1c) to evaluate short-term and 90-day glycemic control.",
+      "Comprehensive glycemic panel combining Fasting, PP, or Random blood sugar with HbA1c for accurate diabetes diagnosis and control.",
     preparationInstructions:
-      "8-10 hours overnight fasting required (only plain water allowed prior to blood draw).",
+      "8-10 hours overnight fasting required for Fasting Sugar (only plain water allowed). PP sample taken 2 hours after meal.",
+    reportTurnaround: "Same-day report (4-6 hours)",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/blood-test.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-lft",
+    slug: "liver-function-test-lft",
+    name: "LFT (Liver Function Test)",
+    category: "BLOOD_TEST",
+    price: 650,
+    discountedPrice: 550,
+    shortDescription:
+      "SGOT, SGPT, Bilirubin (Total/Direct/Indirect), Alkaline Phosphatase, Albumin & Total Protein.",
+    description:
+      "Complete hepatic panel evaluating liver enzymes, bilirubin metabolism, and serum protein levels for jaundice, fatty liver, and medication safety.",
+    preparationInstructions: "8 hours fasting preferred; plain water permitted.",
     reportTurnaround: "Same-day report (6 hours)",
-    operatingHours: "7:30 AM - 12:00 PM recommended for fasting samples",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/blood-test.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-kft-rft",
+    slug: "kidney-function-test-kft-rft",
+    name: "KFT / RFT (Kidney Function Test & Uric Acid)",
+    category: "BLOOD_TEST",
+    price: 650,
+    discountedPrice: 550,
+    shortDescription:
+      "Urea, Creatinine, Uric Acid, BUN, and serum Electrolytes (Sodium, Potassium, Chloride).",
+    description:
+      "Renal Function Test (KFT/RFT) with Uric Acid evaluating kidney filtration health, gout risk, and electrolyte balance.",
+    preparationInstructions: "No strict fasting required; stay hydrated.",
+    reportTurnaround: "Same-day report (6 hours)",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
     imageUrl: "/images/diagnostics/blood-test.svg",
     isActive: true,
   },
   {
     id: "diag-lipid-profile",
     slug: "lipid-profile-panel",
-    name: "Lipid Profile (Cholesterol & Triglycerides)",
+    name: "Lipid Profile (Cholesterol)",
     category: "BLOOD_TEST",
     price: 650,
     discountedPrice: 550,
     shortDescription:
-      "Total cholesterol, HDL, LDL, VLDL, and triglycerides for cardiac risk evaluation.",
+      "Total Cholesterol, HDL, LDL, VLDL & Triglycerides for heart and stroke risk screening.",
     description:
-      "Comprehensive cardiovascular lipid panel recommended before cardiology consultations and annual preventive screenings.",
+      "Comprehensive cardiovascular lipid panel recommended for hypertension, diabetes, and preventive cardiac checkups.",
     preparationInstructions:
-      "10-12 hours fasting required. Avoid heavy fatty meals the evening before.",
+      "10-12 hours overnight fasting required. Avoid heavy fatty meals the evening before.",
     reportTurnaround: "Same-day report (6 hours)",
-    operatingHours: "7:30 AM - 12:00 PM recommended",
+    operatingHours: "7:30 AM - 12:00 PM recommended for fasting",
     imageUrl: "/images/diagnostics/blood-test.svg",
     isActive: true,
   },
@@ -347,30 +607,84 @@ export const PREVIEW_DIAGNOSTIC_SERVICES: PublicDiagnosticService[] = [
     price: 600,
     discountedPrice: 520,
     shortDescription:
-      "Complete thyroid hormone panel for hypothyroidism, hyperthyroidism, and follow-up dosing.",
+      "Complete thyroid hormone panel (T3, T4, TSH) for hypothyroidism and hyperthyroidism care.",
     description:
-      "Quantitative chemiluminescence assay for Total T3, Total T4, and ultrasensitive TSH.",
+      "Quantitative assay for Total T3, Total T4, and ultrasensitive TSH for thyroid diagnosis and dose monitoring.",
     preparationInstructions:
       "Morning sample preferred. Take regular thyroid tablets after sample collection if advised by your doctor.",
     reportTurnaround: "Same-day evening report",
-    operatingHours: "7:30 AM - 7:00 PM (Mon - Sat)",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
     imageUrl: "/images/diagnostics/blood-test.svg",
     isActive: true,
   },
   {
-    id: "diag-lft-kft",
-    slug: "liver-kidney-function-panel",
-    name: "Liver & Kidney Function Test (LFT + KFT)",
+    id: "diag-fever-panel",
+    slug: "fever-panel-widal-malaria-dengue-crp",
+    name: "Fever Panel (Widal, Malaria, Dengue, CRP)",
     category: "BLOOD_TEST",
     price: 1100,
     discountedPrice: 920,
     shortDescription:
-      "Combined SGOT, SGPT, bilirubin, urea, creatinine, and electrolytes panel.",
+      "Comprehensive acute fever workup covering Typhoid (Widal), Malaria, Dengue NS1/IgM, and CRP.",
     description:
-      "Essential organ health panel evaluating liver enzymes, serum proteins, kidney filtration markers, and serum electrolytes.",
-    preparationInstructions: "8 hours fasting preferred; plain water permitted.",
-    reportTurnaround: "Same-day evening report",
-    operatingHours: "7:30 AM - 7:00 PM (Mon - Sat)",
+      "Rapid infectious fever panel combining Widal test, Malaria antigen/smear, Dengue NS1/antibody screening, and C-Reactive Protein (CRP).",
+    preparationInstructions:
+      "No fasting required. Sample can be collected any time during clinic/emergency hours.",
+    reportTurnaround: "Rapid same-day report (3-5 hours)",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat), Emergency support available",
+    imageUrl: "/images/diagnostics/blood-test.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-vitamins-iron",
+    slug: "vitamins-iron-d3-b12-ferritin",
+    name: "Vitamins & Iron (Vitamin D, Vitamin B12, Ferritin)",
+    category: "BLOOD_TEST",
+    price: 1500,
+    discountedPrice: 1250,
+    shortDescription:
+      "Vitamin D (25-OH), Vitamin B12, and Serum Ferritin panel for fatigue, bone pain & anemia.",
+    description:
+      "Essential nutritional & iron-store profile measuring Vitamin D, Vitamin B12, and Ferritin levels.",
+    preparationInstructions:
+      "Morning sample preferred. Inform lab staff of ongoing vitamin or iron supplements.",
+    reportTurnaround: "Same-day / next-day report",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/blood-test.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-viral-markers",
+    slug: "viral-markers-hiv-hbsag-hcv",
+    name: "Viral Markers (HIV, HBsAg, Anti-HCV)",
+    category: "BLOOD_TEST",
+    price: 900,
+    discountedPrice: 750,
+    shortDescription:
+      "Confidential pre-operative & clinical screening for HIV I & II, Hepatitis B (HBsAg), and Anti-HCV.",
+    description:
+      "Standard serological screening for HIV, HBsAg (Hepatitis B), and Anti-HCV (Hepatitis C) with strict patient confidentiality.",
+    preparationInstructions: "No fasting required.",
+    reportTurnaround: "Same-day confidential report",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat)",
+    imageUrl: "/images/diagnostics/blood-test.svg",
+    isActive: true,
+  },
+  {
+    id: "diag-biopsy-fnac",
+    slug: "biopsy-fnac-pathology",
+    name: "Biopsy & FNAC",
+    category: "BLOOD_TEST",
+    price: 1400,
+    discountedPrice: 1200,
+    shortDescription:
+      "Fine Needle Aspiration Cytology (FNAC) and Histopathology Biopsy evaluation.",
+    description:
+      "Specialized diagnostic cytopathology (FNAC) and tissue Biopsy processing for thyroid, breast, lymph node, and soft-tissue lesions.",
+    preparationInstructions:
+      "Carry doctor's clinical notes and prior USG/imaging reports. Inform staff if taking blood thinners.",
+    reportTurnaround: "48-72 hours verified histopathology report",
+    operatingHours: "9:00 AM - 5:00 PM (Mon - Sat)",
     imageUrl: "/images/diagnostics/blood-test.svg",
     isActive: true,
   },

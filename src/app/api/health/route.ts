@@ -16,7 +16,7 @@ export async function GET() {
 
   return NextResponse.json({
     status: database === "error" ? "degraded" : "ok",
-    service: "ClinicCare",
+    service: "Niramay Polyclinic",
     timezone: process.env.CLINIC_TIMEZONE || "Asia/Kolkata",
     database,
     timestamp: new Date().toISOString(),

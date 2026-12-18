@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -51,24 +52,24 @@ export function SiteHeader({ settings }: { settings: ClinicPublicSettings }) {
       <div className="bg-clinic-navy text-white text-xs">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 font-medium">
               <Phone className="h-3.5 w-3.5 text-secondary" />
-              <span>Helpline: {settings.phone}</span>
+              <span>24×7 Emergency &amp; OPD: {settings.phone}</span>
             </span>
             <span className="hidden sm:inline-flex items-center gap-1.5 text-white/85">
               <Clock className="h-3.5 w-3.5 text-secondary" />
-              <span>{settings.openingHours[0]?.days}: {settings.openingHours[0]?.hours}</span>
+              <span>{settings.address}, {settings.city}, {settings.state} – {settings.pincode}</span>
             </span>
           </div>
           <div className="flex items-center gap-3 text-white/90">
             <span className="hidden md:inline">
-              Cash on Delivery Pharmacy • Same-Day Lab & X-Ray
+              Multi-Speciality OPD • Digital X-Ray, USG, ECG &amp; Pathology Lab • In-House Pharmacy
             </span>
             <Link
               href="/diagnostics"
               className="underline underline-offset-4 hover:text-secondary transition-colors"
             >
-              Book Lab / X-Ray
+              Book Diagnostic
             </Link>
           </div>
         </div>
@@ -77,15 +78,20 @@ export function SiteHeader({ settings }: { settings: ClinicPublicSettings }) {
       {/* Main Navigation */}
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
-            <Cross className="h-5 w-5" />
-          </span>
-          <div className="leading-tight">
-            <span className="block text-lg font-bold tracking-tight text-clinic-navy">
-              ClinicCare
+          <Image
+            src="/LOGO.jpeg"
+            alt="Niramay Polyclinic Logo"
+            width={152}
+            height={44}
+            className="h-11 w-auto rounded-lg object-contain"
+            priority
+          />
+          <div className="hidden sm:block leading-tight border-l border-border/80 pl-2.5">
+            <span className="block text-sm font-bold tracking-tight text-clinic-navy">
+              {settings.clinicName}
             </span>
             <span className="block text-[11px] font-medium text-muted-foreground">
-              Medical Clinic & Pharmacy
+              OPD, Diagnostics &amp; Pharmacy
             </span>
           </div>
         </Link>
@@ -166,7 +172,7 @@ export function SiteHeader({ settings }: { settings: ClinicPublicSettings }) {
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
                     <Cross className="h-4 w-4" />
                   </span>
-                  ClinicCare Navigation
+                  {settings.clinicName}
                 </SheetTitle>
               </SheetHeader>
 

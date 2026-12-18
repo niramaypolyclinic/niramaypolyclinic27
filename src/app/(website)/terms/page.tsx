@@ -5,7 +5,7 @@ import { getClinicSettings } from "@/lib/cached-public-catalog";
 export const metadata: Metadata = {
   title: "Terms & Conditions",
   description:
-    "ClinicCare terms for doctor appointments, cancellations, diagnostic preparation, and Cash on Delivery pharmacy orders.",
+    "Niramay Polyclinic terms for doctor appointments, cancellations, diagnostic preparation, and Cash on Delivery pharmacy orders.",
 };
 
 export default async function TermsPage() {
@@ -58,8 +58,8 @@ export default async function TermsPage() {
             serviceable PIN codes ({settings.serviceablePincodes.join(", ")}).
             Medicines marked &ldquo;Rx Required&rdquo; will only be approved and
             dispatched after a registered pharmacist verifies a valid doctor&apos;s
-            prescription. ClinicCare reserves the right to reject invalid or
-            incomplete prescription orders.
+            prescription. {settings.clinicName} reserves the right to reject
+            invalid or incomplete prescription orders.
           </p>
         </section>
 

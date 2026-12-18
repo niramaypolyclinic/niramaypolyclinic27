@@ -7,9 +7,9 @@ import { DiagnosticCard } from "@/components/website/diagnostic-card";
 import { getDiagnosticServices } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
-  title: "Blood Tests & Pathology Panels",
+  title: "Advanced Pathology Lab — 100+ Blood Tests",
   description:
-    "Book CBC, Blood Sugar, HbA1c, Lipid Profile, Thyroid Profile, Liver & Kidney Function blood tests at ClinicCare.",
+    "Book 100+ blood tests, CBC, Blood Sugar, HbA1c, Lipid, Thyroid, Hormones, Vitamins & Biopsy/FNAC at Niramay Polyclinic.",
 };
 
 export default async function BloodTestsPage() {
@@ -31,11 +31,11 @@ export default async function BloodTestsPage() {
           Pathology Laboratory
         </Badge>
         <h1 className="text-3xl font-extrabold tracking-tight text-clinic-navy sm:text-4xl">
-          Blood Test Services
+          Advanced Pathology Lab (100+ Blood Tests)
         </h1>
         <p className="text-base text-muted-foreground">
-          Morning fasting sample collection starts at 7:30 AM (Monâ€“Sat) with
-          same-day verified lab reports.
+          Morning fasting collection starts at 7:30 AM (Mon–Sat) with same-day
+          reports for blood tests, hormones, vitamins &amp; Biopsy/FNAC.
         </p>
       </div>
 
@@ -43,7 +43,7 @@ export default async function BloodTestsPage() {
         <Info className="h-4 w-4 text-primary" />
         <AlertTitle className="text-clinic-navy">Fasting Guidelines</AlertTitle>
         <AlertDescription className="text-muted-foreground">
-          Tests such as Fasting Blood Sugar and Lipid Profile require 8â€“12 hours
+          Tests such as Fasting Blood Sugar and Lipid Profile require 8–12 hours
           overnight fasting. Plain water is permitted; avoid tea, coffee, or
           breakfast prior to collection.
         </AlertDescription>

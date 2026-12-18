@@ -278,7 +278,7 @@ export function CheckoutClient({
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, pincode: e.target.value }))
                   }
-                  placeholder="e.g., 700091"
+                  placeholder="e.g., 783127"
                   maxLength={6}
                 />
                 {pincodeChecked && (
@@ -290,7 +290,7 @@ export function CheckoutClient({
                     }
                   >
                     {isPincodeServiceable
-                      ? "Serviceable PIN code for ClinicCare COD delivery."
+                      ? "Serviceable PIN code for Niramay Polyclinic COD delivery."
                       : `Outside delivery zone (${settings.serviceablePincodes.join(", ")}).`}
                   </p>
                 )}

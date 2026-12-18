@@ -1,6 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
 import { cacheLife } from "next/cache";
-import { Clock, Cross, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
+import { Clock, Mail, MapPin, Phone, ShieldCheck } from "lucide-react";
 import type { ClinicPublicSettings } from "@/types/public";
 
 export async function SiteFooter({
@@ -18,26 +19,24 @@ export async function SiteFooter({
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
           <div className="space-y-4">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white">
-                <Cross className="h-5 w-5" />
-              </span>
-              <div>
-                <span className="block text-lg font-bold tracking-tight">
-                  ClinicCare
-                </span>
-                <span className="block text-xs text-secondary/80">
-                  Clinic, Diagnostics & Pharmacy
-                </span>
-              </div>
+            <Link href="/" className="inline-flex items-center gap-2.5 rounded-xl bg-white p-2 shadow-xs">
+              <Image
+                src="/LOGO.jpeg"
+                alt="Niramay Polyclinic"
+                width={176}
+                height={52}
+                className="h-11 w-auto rounded-lg object-contain"
+              />
             </Link>
-            <p className="text-sm leading-relaxed text-white/75">
-              {settings.tagline}. Dedicated multispecialty care, digital X-ray &
-              pathology, and pharmacist-verified Cash on Delivery medicines.
+            <p className="text-sm leading-relaxed text-white/80">
+              <strong className="text-white">{settings.clinicName}</strong> —{" "}
+              {settings.tagline}. 24×7 Emergency Service, Multi-Speciality OPD,
+              Digital High-Frequency X-Ray, USG &amp; Color Doppler, Advanced
+              Pathology Lab (100+ tests), ECG, and In-House Pharmacy.
             </p>
             <div className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-xs text-secondary">
               <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span>Licensed Clinic Pharmacy • COD Available</span>
+              <span>24×7 Emergency Doctor • Genuine In-House Pharmacy</span>
             </div>
           </div>
 
@@ -93,12 +92,12 @@ export async function SiteFooter({
               </li>
               <li>
                 <Link href="/diagnostics/xray" className="hover:text-white transition-colors">
-                  Digital X-Ray Services
+                  Digital X-Ray, USG &amp; ECG
                 </Link>
               </li>
               <li>
                 <Link href="/diagnostics/blood-tests" className="hover:text-white transition-colors">
-                  Blood Test Panels
+                  Advanced Pathology (100+ Tests)
                 </Link>
               </li>
               <li>

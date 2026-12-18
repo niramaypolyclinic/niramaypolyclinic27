@@ -16,9 +16,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getClinicSettings } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
-  title: "About ClinicCare",
+  title: "About Niramay Polyclinic",
   description:
-    "Learn about ClinicCare Medical Centre & Pharmacy â€” our mission, specialist doctors, digital diagnostics, and patient-first pharmacy.",
+    "Learn about Niramay Polyclinic — Multi-Speciality OPD, 24×7 Emergency Service, Digital X-Ray, USG & Color Doppler, Advanced Pathology Lab, ECG, and In-House Pharmacy at Tumni Kawahagi Bazar, South Salmara, Assam.",
 };
 
 export default async function AboutPage() {
@@ -35,15 +35,18 @@ export default async function AboutPage() {
             Accessible, Ethical & Integrated Outpatient Care
           </h1>
           <p className="text-base leading-relaxed text-muted-foreground">
-            {settings.clinicName} was founded to solve a common everyday frustration:
-            patients having to visit three separate places for a doctor
-            consultation, blood/X-ray diagnostics, and reliable medicines.
+            {settings.clinicName} ({settings.address}, {settings.city}, {settings.state} – {settings.pincode})
+            was established to bring complete, dependable healthcare under one roof:
+            24×7 emergency doctor availability, Multi-Speciality OPD consultations,
+            Digital High-Frequency X-Ray, Ultrasonography (USG) &amp; Color Doppler,
+            ECG, an Advanced Pathology Lab with 100+ blood tests, hormones, vitamins &amp; Biopsy/FNAC,
+            and a genuine In-House Pharmacy.
           </p>
           <p className="text-base leading-relaxed text-muted-foreground">
-            With our three core specialist physiciansâ€”supported by expandable
-            multispecialty departmentsâ€”an on-site digital X-ray and pathology
-            wing, and a licensed Cash-on-Delivery pharmacy, families receive
-            coordinated medical care with full pricing transparency.
+            With our specialist physicians supported by expandable multispecialty
+            departments and Cash-on-Delivery pharmacy support, families in South
+            Salmara and nearby areas receive coordinated medical care with full
+            transparency.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Button asChild>
@@ -62,7 +65,7 @@ export default async function AboutPage() {
           <div className="overflow-hidden rounded-3xl border border-border bg-white p-3 shadow-sm">
             <Image
               src="/images/about-clinic.svg"
-              alt="About ClinicCare facility"
+              alt="About Niramay Polyclinic facility"
               width={600}
               height={420}
               className="h-auto w-full rounded-2xl"
@@ -75,21 +78,21 @@ export default async function AboutPage() {
         {[
           {
             icon: Users,
-            title: "Patient-Centered Consultations",
+            title: "24×7 Emergency & Multi-Speciality OPD",
             description:
-              "Structured 15â€“20 minute appointment slots so doctors can listen carefully without rushed queues.",
+              "Doctor available 24 hours for emergencies alongside General Physician and Specialist OPD consultations.",
           },
           {
             icon: FlaskConical,
-            title: "Diagnostic Precision",
+            title: "Imaging, ECG & 100+ Pathology Tests",
             description:
-              "Certified radiology and pathology workflows with clear pre-test fasting and preparation guidance.",
+              "Digital High-Frequency X-Ray, USG & Color Doppler (Abdomen, Pregnancy, TVS), ECG, hormones, vitamins & Biopsy/FNAC.",
           },
           {
             icon: ShieldCheck,
-            title: "Safe Pharmacy Practices",
+            title: "Genuine In-House Pharmacy",
             description:
-              "Strict batch & expiry tracking, pharmacist prescription checks, and reliable neighborhood COD delivery.",
+              "Authentic batch-tracked medicines, pharmacist prescription verification, and Cash on Delivery support.",
           },
         ].map((pillar) => {
           const Icon = pillar.icon;
@@ -119,12 +122,12 @@ export default async function AboutPage() {
         </h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {[
-            "Verified doctor credentials and transparent OPD consultation fees.",
-            "Strict appointment slot integrityâ€”no double-booked appointments.",
-            "Separate X-ray and Blood Test workflows with clear preparation steps.",
-            "Prescription-required medicines verified by pharmacy staff before dispatch.",
+            "24×7 Emergency Service with Doctor Available 24 Hours.",
+            "Strict appointment slot integrity — no double-booked appointments.",
+            "Digital High-Frequency X-Ray (low radiation & instant reports) and USG & Color Doppler.",
+            "Advanced Pathology Lab (100+ Blood Tests, Hormones, Vitamins & Biopsy/FNAC) & ECG.",
+            "Genuine In-House Pharmacy with pharmacist verification before dispatch.",
             "Respect for patient medical privacy aligned with Indian DPDP guidelines.",
-            "Clear opening hours and responsive helpline support.",
           ].map((item) => (
             <div key={item} className="flex items-start gap-2.5 text-sm text-clinic-navy">
               <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-success" />

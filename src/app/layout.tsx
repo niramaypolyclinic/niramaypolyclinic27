@@ -16,11 +16,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "ClinicCare | Medical Clinic, Diagnostics & Online Pharmacy",
-    template: "%s | ClinicCare",
+    default: "Niramay Polyclinic | Multi-Speciality OPD, Diagnostic Centre & Pharmacy",
+    template: "%s | Niramay Polyclinic",
   },
   description:
-    "Book specialist doctor appointments, X-ray & blood diagnostic tests, and order verified medicines with Cash on Delivery at ClinicCare.",
+    "Niramay Polyclinic, Tumni Kawahagi Bazar, South Salmara, Assam – 783127. 24×7 Emergency Service, Multi-Speciality OPD, Digital High-Frequency X-Ray, USG & Color Doppler, Advanced Pathology Lab (100+ tests), ECG & In-House Pharmacy. Call 8761835091.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

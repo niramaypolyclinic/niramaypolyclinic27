@@ -1,10 +1,13 @@
 "use client";
 
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -12,9 +15,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const CHART_COLORS = ["#147D92", "#183344", "#0F9FB8", "#16A34A", "#64B5C6"];
+const CHART_COLORS = ["#147D92", "#183344", "#0F9FB8", "#16A34A", "#F59E0B", "#64B5C6"];
 
 export interface AdminChartsData {
   appointmentTrends: { date: string; appointments: number }[];
@@ -23,98 +26,228 @@ export interface AdminChartsData {
   orderStatusDistribution: { status: string; count: number }[];
 }
 
-export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
+function EmptyChartState({ message }: { message: string }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-border/80 bg-clinic-bg/50 px-4 text-center text-xs text-muted-foreground">
+      {message}
+    </div>
+  );
+}
+
+const tooltipStyle = {
+  borderRadius: "12px",
+  border: "1px solid #d9e6eb",
+  boxShadow: "0 10px 25px -5px rgb(24 51 68 / 0.08)",
+  fontSize: "12px",
+};
+
+export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
+  const totalOrders = charts.orderStatusDistribution.reduce(
+    (sum, item) => sum + item.count,
+    0
+  );
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
       {/* 1. Appointment Trends */}
-      <Card className="border-border bg-white shadow-xs">
-        <CardHeader>
-          <CardTitle className="text-base text-clinic-navy">
+      <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+        <CardHeader className="pb-1">
+          <CardTitle className="text-sm font-bold text-clinic-navy">
             Appointment Trends
           </CardTitle>
+          <CardDescription className="text-xs">
+            Daily scheduled consultations across all OPD departments
+          </CardDescription>
         </CardHeader>
-        <CardContent className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={charts.appointmentTrends}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2ecf1" />
-              <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-              <Tooltip />
-              <Bar dataKey="appointments" fill="#147D92" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+        <CardContent className="h-56 pt-1">
+          {charts.appointmentTrends.length === 0 ? (
+            <EmptyChartState message="No appointment trend data recorded yet." />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={charts.appointmentTrends}
+                margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="aptTealFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#147D92" stopOpacity={0.32} />
+                    <stop offset="95%" stopColor="#147D92" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e9f0f4" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={tooltipStyle} />
+                <Area
+                  type="monotone"
+                  dataKey="appointments"
+                  name="Appointments"
+                  stroke="#147D92"
+                  strokeWidth={2.5}
+                  fillOpacity={1}
+                  fill="url(#aptTealFill)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
         </CardContent>
       </Card>
 
       {/* 2. Department-wise Bookings */}
-      <Card className="border-border bg-white shadow-xs">
-        <CardHeader>
-          <CardTitle className="text-base text-clinic-navy">
+      <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+        <CardHeader className="pb-1">
+          <CardTitle className="text-sm font-bold text-clinic-navy">
             Department-Wise Bookings
           </CardTitle>
+          <CardDescription className="text-xs">
+            Consultation volume distributed by medical specialty
+          </CardDescription>
         </CardHeader>
-        <CardContent className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={charts.departmentBookings}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2ecf1" />
-              <XAxis dataKey="department" tick={{ fontSize: 12 }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
-              <Tooltip />
-              <Bar dataKey="bookings" fill="#183344" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+        <CardContent className="h-56 pt-1">
+          {charts.departmentBookings.length === 0 ? (
+            <EmptyChartState message="No department booking breakdown yet." />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={charts.departmentBookings}
+                margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#e9f0f4" vertical={false} />
+                <XAxis
+                  dataKey="department"
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: "#f1f6f9" }} />
+                <Bar
+                  dataKey="bookings"
+                  name="Bookings"
+                  fill="#183344"
+                  radius={[8, 8, 0, 0]}
+                  maxBarSize={56}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </CardContent>
       </Card>
 
       {/* 3. Pharmacy COD Sales */}
-      <Card className="border-border bg-white shadow-xs">
-        <CardHeader>
-          <CardTitle className="text-base text-clinic-navy">
+      <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+        <CardHeader className="pb-1">
+          <CardTitle className="text-sm font-bold text-clinic-navy">
             Pharmacy COD Sales (INR)
           </CardTitle>
+          <CardDescription className="text-xs">
+            Daily order revenue from active Cash on Delivery orders
+          </CardDescription>
         </CardHeader>
-        <CardContent className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={charts.pharmacySalesTrend}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2ecf1" />
-              <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-              <YAxis tick={{ fontSize: 12 }} />
-              <Tooltip />
-              <Bar dataKey="revenue" fill="#16A34A" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+        <CardContent className="h-56 pt-1">
+          {charts.pharmacySalesTrend.length === 0 ? (
+            <EmptyChartState message="No pharmacy COD orders placed yet." />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart
+                data={charts.pharmacySalesTrend}
+                margin={{ top: 10, right: 12, left: 0, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="salesEmeraldFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#16A34A" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#16A34A" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e9f0f4" vertical={false} />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v: number) => `₹${v}`}
+                />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(value) => [`₹${Number(value ?? 0).toLocaleString("en-IN")}`, "Revenue"]}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="revenue"
+                  stroke="#16A34A"
+                  strokeWidth={2.5}
+                  fillOpacity={1}
+                  fill="url(#salesEmeraldFill)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
         </CardContent>
       </Card>
 
       {/* 4. Order Status Distribution */}
-      <Card className="border-border bg-white shadow-xs">
-        <CardHeader>
-          <CardTitle className="text-base text-clinic-navy">
+      <Card size="sm" className="rounded-xl border-border/80 bg-white shadow-2xs">
+        <CardHeader className="pb-1">
+          <CardTitle className="text-sm font-bold text-clinic-navy">
             Order Status Distribution
           </CardTitle>
+          <CardDescription className="text-xs">
+            Fulfillment breakdown across {totalOrders} total pharmacy orders
+          </CardDescription>
         </CardHeader>
-        <CardContent className="h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={charts.orderStatusDistribution}
-                dataKey="count"
-                nameKey="status"
-                cx="50%"
-                cy="50%"
-                outerRadius={80}
-                label
-              >
-                {charts.orderStatusDistribution.map((entry, idx) => (
-                  <Cell
-                    key={entry.status}
-                    fill={CHART_COLORS[idx % CHART_COLORS.length]}
-                  />
-                ))}
-              </Pie>
-              <Tooltip />
-            </PieChart>
-          </ResponsiveContainer>
+        <CardContent className="h-56 pt-1">
+          {charts.orderStatusDistribution.length === 0 ? (
+            <EmptyChartState message="No pharmacy orders yet to break down by status." />
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={charts.orderStatusDistribution}
+                  dataKey="count"
+                  nameKey="status"
+                  cx="50%"
+                  cy="45%"
+                  innerRadius={44}
+                  outerRadius={70}
+                  paddingAngle={4}
+                >
+                  {charts.orderStatusDistribution.map((entry, idx) => (
+                    <Cell
+                      key={entry.status}
+                      fill={CHART_COLORS[idx % CHART_COLORS.length]}
+                    />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={tooltipStyle} />
+                <Legend
+                  verticalAlign="bottom"
+                  height={32}
+                  iconType="circle"
+                  wrapperStyle={{ fontSize: "11px" }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
         </CardContent>
       </Card>
     </div>

@@ -24,7 +24,7 @@ export function renderClinicEmail(payload: EmailTemplatePayload): {
   html: string;
   text: string;
 } {
-  const subject = `[ClinicCare] ${payload.headline} (${payload.referenceCode})`;
+  const subject = `[Niramay Polyclinic] ${payload.headline} (${payload.referenceCode})`;
   const safeName = escapeHtml(payload.recipientName);
   const safeHeadline = escapeHtml(payload.headline);
   const safeSummary = escapeHtml(payload.summary);
@@ -43,7 +43,7 @@ export function renderClinicEmail(payload: EmailTemplatePayload): {
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #d9e6ec;border-radius:12px;overflow:hidden;background:#ffffff;">
       <div style="background:#147D92;color:#ffffff;padding:18px 22px;">
-        <h2 style="margin:0;font-size:18px;">ClinicCare Medical Centre & Pharmacy</h2>
+        <h2 style="margin:0;font-size:18px;">Niramay Polyclinic — Multi-Speciality OPD, Diagnostics & Pharmacy</h2>
       </div>
       <div style="padding:20px 22px;color:#183344;">
         <p style="margin:0 0 10px;">Hello ${safeName},</p>
@@ -53,7 +53,7 @@ export function renderClinicEmail(payload: EmailTemplatePayload): {
           ${detailRows}
         </table>
         <p style="margin:16px 0 0;font-size:12px;color:#526877;">
-          All clinic timings are in Asia/Kolkata (IST). For assistance, contact ClinicCare reception.
+          Tumni Kawahagi Bazar, South Salmara, Assam – 783127 | Helpline: +91 8761835091 (24×7 Emergency). Timings in Asia/Kolkata (IST).
         </p>
       </div>
     </div>
@@ -82,7 +82,7 @@ export async function sendClinicEmail(params: {
   const { subject, html, text } = renderClinicEmail(params.template);
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const fromAddress =
-    process.env.EMAIL_FROM?.trim() || "ClinicCare <noreply@cliniccare.example>";
+    process.env.EMAIL_FROM?.trim() || "Niramay Polyclinic <noreply@niramaypolyclinic.in>";
 
   if (!apiKey) {
     return {

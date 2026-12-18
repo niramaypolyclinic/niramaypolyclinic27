@@ -5,7 +5,7 @@ import { getClinicSettings } from "@/lib/cached-public-catalog";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "ClinicCare privacy practices, patient medical confidentiality, and DPDP data protection notice.",
+    "Niramay Polyclinic privacy practices, patient medical confidentiality, and DPDP data protection notice.",
 };
 
 export default async function PrivacyPolicyPage() {
@@ -20,7 +20,7 @@ export default async function PrivacyPolicyPage() {
         Privacy Policy
       </h1>
       <p className="text-sm text-muted-foreground">
-        Effective for {settings.clinicName} â€¢ Jurisdiction: India (Digital
+        Effective for {settings.clinicName} • Jurisdiction: India (Digital
         Personal Data Protection Act, 2023)
       </p>
 

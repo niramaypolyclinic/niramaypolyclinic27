@@ -7,6 +7,20 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { formatINR } from "@/lib/format";
 import type { PublicDiagnosticService } from "@/types/public";
 
+function getModalityLabel(service: PublicDiagnosticService): string {
+  const lower = service.name.toLowerCase();
+  if (lower.includes("usg") || lower.includes("doppler") || lower.includes("sonography") || lower.includes("follicular") || lower.includes("pregnancy")) {
+    return "USG & Doppler";
+  }
+  if (lower.includes("ecg")) {
+    return "ECG Facility";
+  }
+  if (service.category === "X_RAY") {
+    return "Digital X-Ray";
+  }
+  return "Blood & Pathology";
+}
+
 export function DiagnosticCard({
   service,
 }: {
@@ -16,6 +30,7 @@ export function DiagnosticCard({
   const hasDiscount =
     typeof service.discountedPrice === "number" &&
     service.discountedPrice < service.price;
+  const modalityLabel = getModalityLabel(service);
 
   return (
     <Card className="flex h-full flex-col overflow-hidden border-border/80 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
@@ -33,7 +48,7 @@ export function DiagnosticCard({
               : "absolute left-3 top-3 bg-primary text-white"
           }
         >
-          {service.category === "X_RAY" ? "Digital X-Ray" : "Blood Test"}
+          {modalityLabel}
         </Badge>
       </div>
 
