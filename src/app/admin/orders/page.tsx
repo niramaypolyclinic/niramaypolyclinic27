@@ -1,17 +1,47 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Eye, FileWarning, IndianRupee, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, FileWarning, IndianRupee, Pencil, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDeleteDialog } from "@/components/admin/admin-delete-dialog";
 import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { OrderStatus, PharmacyOrderRecord } from "@/types/operations";
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<PharmacyOrderRecord[]>([]);
   const [selected, setSelected] = useState<PharmacyOrderRecord | null>(null);
+  const [editing, setEditing] = useState<PharmacyOrderRecord | null>(null);
+  const [editForm, setEditForm] = useState({
+    customerName: "",
+    customerPhone: "",
+    customerEmail: "",
+    deliveryAddress: "",
+    pincode: "",
+    landmark: "",
+    orderStatus: "CONFIRMED" as OrderStatus,
+    paymentStatus: "UNPAID" as PharmacyOrderRecord["paymentStatus"],
+  });
+  const [deletingTarget, setDeletingTarget] = useState<PharmacyOrderRecord | null>(null);
+  const [busyOrder, setBusyOrder] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/pharmacy/orders", { cache: "no-store" });
@@ -192,6 +222,26 @@ export default function AdminOrdersPage() {
                     <Eye className="mr-1.5 h-3.5 w-3.5" />
                     Details
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditing(order);
+                      setEditForm({
+                        customerName: order.customerName,
+                        customerPhone: order.customerPhone,
+                        customerEmail: order.customerEmail ?? "",
+                        deliveryAddress: order.deliveryAddress,
+                        pincode: order.pincode,
+                        landmark: order.landmark ?? "",
+                        orderStatus: order.orderStatus,
+                        paymentStatus: order.paymentStatus,
+                      });
+                    }}
+                  >
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    Edit
+                  </Button>
                   {nextStep && (
                     <Button
                       size="sm"
@@ -248,6 +298,16 @@ export default function AdminOrdersPage() {
                         Cancel & Restore Stock
                       </Button>
                     )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    onClick={() => setDeletingTarget(order)}
+                    aria-label={`Delete order ${order.orderNumber}`}
+                  >
+                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                    Delete
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -340,6 +400,161 @@ export default function AdminOrdersPage() {
             </div>
           ) : null
         }
+      />
+
+      <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-clinic-navy">
+              Edit Order {editing?.orderNumber}
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editing) return;
+              setBusyOrder(true);
+              const res = await fetch(`/api/pharmacy/orders/${editing.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "EDIT_DETAILS", ...editForm }),
+              });
+              const data = await res.json();
+              setBusyOrder(false);
+              if (!res.ok) {
+                toast.error(data.error || "Unable to update order.");
+                return;
+              }
+              toast.success(`Updated order ${editing.orderNumber}.`);
+              setEditing(null);
+              await load();
+            }}
+            className="grid gap-3.5 sm:grid-cols-2"
+          >
+            <div className="space-y-1.5">
+              <Label>Customer Name</Label>
+              <Input
+                required
+                value={editForm.customerName}
+                onChange={(e) => setEditForm((p) => ({ ...p, customerName: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>10-Digit Mobile</Label>
+              <Input
+                required
+                value={editForm.customerPhone}
+                onChange={(e) => setEditForm((p) => ({ ...p, customerPhone: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Email (optional)</Label>
+              <Input
+                type="email"
+                value={editForm.customerEmail}
+                onChange={(e) => setEditForm((p) => ({ ...p, customerEmail: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>PIN Code</Label>
+              <Input
+                required
+                value={editForm.pincode}
+                onChange={(e) => setEditForm((p) => ({ ...p, pincode: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Delivery Address</Label>
+              <Input
+                required
+                value={editForm.deliveryAddress}
+                onChange={(e) => setEditForm((p) => ({ ...p, deliveryAddress: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Landmark</Label>
+              <Input
+                value={editForm.landmark}
+                onChange={(e) => setEditForm((p) => ({ ...p, landmark: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Order Status</Label>
+              <Select
+                value={editForm.orderStatus}
+                onValueChange={(v) => setEditForm((p) => ({ ...p, orderStatus: v as OrderStatus }))}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PENDING">Pending</SelectItem>
+                  <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                  <SelectItem value="PROCESSING">Processing</SelectItem>
+                  <SelectItem value="SHIPPED">Shipped</SelectItem>
+                  <SelectItem value="OUT_FOR_DELIVERY">Out for Delivery</SelectItem>
+                  <SelectItem value="DELIVERED">Delivered</SelectItem>
+                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                  <SelectItem value="RETURNED">Returned</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>COD Payment Status</Label>
+              <Select
+                value={editForm.paymentStatus}
+                onValueChange={(v) =>
+                  setEditForm((p) => ({
+                    ...p,
+                    paymentStatus: v as PharmacyOrderRecord["paymentStatus"],
+                  }))
+                }
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="UNPAID">Unpaid (COD Pending)</SelectItem>
+                  <SelectItem value="PAID">Paid (COD Collected)</SelectItem>
+                  <SelectItem value="REFUNDED">Refunded</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter className="sm:col-span-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busyOrder}>
+                {busyOrder ? "Saving..." : "Save Order"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AdminDeleteDialog
+        open={Boolean(deletingTarget)}
+        onOpenChange={(open) => !open && setDeletingTarget(null)}
+        title="Delete Pharmacy Order"
+        itemName={
+          deletingTarget
+            ? `${deletingTarget.orderNumber} (${deletingTarget.customerName})`
+            : undefined
+        }
+        description="If the order is active, its batch quantities will be safely restored before deleting."
+        deleting={busyOrder}
+        onConfirm={async () => {
+          if (!deletingTarget) return;
+          setBusyOrder(true);
+          const res = await fetch(`/api/pharmacy/orders/${deletingTarget.id}`, {
+            method: "DELETE",
+          });
+          const data = await res.json();
+          setBusyOrder(false);
+          if (!res.ok) {
+            toast.error(data.error || "Unable to delete order.");
+            return;
+          }
+          toast.success(`Deleted order ${deletingTarget.orderNumber}.`);
+          setDeletingTarget(null);
+          await load();
+        }}
       />
     </div>
   );

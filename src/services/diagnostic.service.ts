@@ -476,3 +476,110 @@ export async function updateDiagnosticBookingStatus(
   store.diagnosticBookings.set(id, updated);
   return updated;
 }
+
+export async function editDiagnosticBooking(
+  id: string,
+  updates: {
+    status: DiagnosticBookingStatus;
+    patientName?: string;
+    patientPhone?: string;
+    patientEmail?: string;
+    bookingDate?: string;
+    slotTime?: string;
+    notes?: string;
+  }
+): Promise<DiagnosticBookingRecord> {
+  const slotLabel = updates.slotTime
+    ? formatTime12Hour(updates.slotTime)
+    : undefined;
+
+  if (isDatabaseConfigured()) {
+    const existing = await prisma.diagnosticBooking.findUnique({
+      where: { id },
+      include: { service: true },
+    });
+    if (!existing) throw new NotFoundError("Diagnostic booking not found.");
+
+    const updated = await prisma.diagnosticBooking.update({
+      where: { id },
+      data: {
+        status: updates.status,
+        ...(updates.patientName ? { patientName: updates.patientName } : {}),
+        ...(updates.patientPhone ? { patientPhone: updates.patientPhone } : {}),
+        ...(updates.patientEmail !== undefined
+          ? { patientEmail: updates.patientEmail.trim() || null }
+          : {}),
+        ...(updates.bookingDate ? { bookingDate: updates.bookingDate } : {}),
+        ...(updates.slotTime ? { slotTime: updates.slotTime, slotLabel } : {}),
+        ...(updates.notes !== undefined
+          ? { notes: updates.notes.trim() || null }
+          : {}),
+      },
+      include: { service: true },
+    });
+
+    return {
+      id: updated.id,
+      bookingCode: updated.bookingCode,
+      serviceId: updated.serviceId,
+      serviceSlug: updated.service.slug,
+      serviceName: updated.service.name,
+      category: updated.category,
+      priceSnapshot: Number(updated.priceSnapshot),
+      bookingDate: updated.bookingDate,
+      slotTime: updated.slotTime,
+      slotLabel: updated.slotLabel,
+      patientName: updated.patientName,
+      patientPhone: updated.patientPhone,
+      patientEmail: updated.patientEmail ?? undefined,
+      patientAge: updated.patientAge,
+      patientGender: updated.patientGender,
+      notes: updated.notes ?? undefined,
+      status: updated.status,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
+    };
+  }
+
+  const store = getOperationsStore();
+  const existing = store.diagnosticBookings.get(id);
+  if (!existing) throw new NotFoundError("Diagnostic booking not found.");
+
+  const updated: DiagnosticBookingRecord = {
+    ...existing,
+    status: updates.status,
+    patientName: updates.patientName ?? existing.patientName,
+    patientPhone: updates.patientPhone ?? existing.patientPhone,
+    patientEmail:
+      updates.patientEmail !== undefined
+        ? updates.patientEmail.trim() || undefined
+        : existing.patientEmail,
+    bookingDate: updates.bookingDate ?? existing.bookingDate,
+    slotTime: updates.slotTime ?? existing.slotTime,
+    slotLabel: slotLabel ?? existing.slotLabel,
+    notes:
+      updates.notes !== undefined
+        ? updates.notes.trim() || undefined
+        : existing.notes,
+    updatedAt: new Date().toISOString(),
+  };
+  store.diagnosticBookings.set(id, updated);
+  return updated;
+}
+
+export async function deleteDiagnosticBooking(id: string): Promise<void> {
+  if (isDatabaseConfigured()) {
+    const existing = await prisma.diagnosticBooking.findUnique({
+      where: { id },
+    });
+    if (!existing) throw new NotFoundError("Diagnostic booking not found.");
+    await prisma.diagnosticBooking.delete({ where: { id } });
+    return;
+  }
+
+  const store = getOperationsStore();
+  if (!store.diagnosticBookings.has(id)) {
+    throw new NotFoundError("Diagnostic booking not found.");
+  }
+  store.diagnosticBookings.delete(id);
+}

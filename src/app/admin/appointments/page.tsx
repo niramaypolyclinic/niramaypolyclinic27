@@ -1,12 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDeleteDialog } from "@/components/admin/admin-delete-dialog";
 import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -23,6 +31,19 @@ import type { AppointmentRecord, AppointmentSlot } from "@/types/operations";
 export default function AdminAppointmentsPage() {
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [selected, setSelected] = useState<AppointmentRecord | null>(null);
+  const [editing, setEditing] = useState<AppointmentRecord | null>(null);
+  const [editForm, setEditForm] = useState({
+    patientName: "",
+    patientPhone: "",
+    patientEmail: "",
+    patientAge: "30",
+    patientGender: "MALE" as "MALE" | "FEMALE" | "OTHER",
+    status: "CONFIRMED" as AppointmentRecord["status"],
+    reason: "",
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingTarget, setDeletingTarget] = useState<AppointmentRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [filters, setFilters] = useState({
     doctorSlug: "ALL",
     departmentSlug: "ALL",
@@ -361,6 +382,25 @@ export default function AdminAppointmentsPage() {
                   <Eye className="mr-1.5 h-3.5 w-3.5" />
                   Details
                 </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setEditing(apt);
+                    setEditForm({
+                      patientName: apt.patientName,
+                      patientPhone: apt.patientPhone,
+                      patientEmail: apt.patientEmail ?? "",
+                      patientAge: String(apt.patientAge),
+                      patientGender: apt.patientGender,
+                      status: apt.status,
+                      reason: apt.reason ?? "",
+                    });
+                  }}
+                >
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  Edit
+                </Button>
                 {apt.status === "PENDING" && (
                   <Button
                     size="sm"
@@ -410,6 +450,16 @@ export default function AdminAppointmentsPage() {
                     </Button>
                   </>
                 )}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setDeletingTarget(apt)}
+                  aria-label={`Delete appointment ${apt.bookingCode}`}
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  Delete
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -458,6 +508,160 @@ export default function AdminAppointmentsPage() {
               ]
             : []
         }
+      />
+
+      <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-lg rounded-2xl bg-white">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-clinic-navy">
+              Edit Appointment {editing?.bookingCode}
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editing) return;
+              setSavingEdit(true);
+              const res = await fetch(`/api/appointments/${editing.id}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "EDIT",
+                  patientName: editForm.patientName,
+                  patientPhone: editForm.patientPhone,
+                  patientEmail: editForm.patientEmail,
+                  patientAge: Number(editForm.patientAge),
+                  patientGender: editForm.patientGender,
+                  status: editForm.status,
+                  reason: editForm.reason,
+                }),
+              });
+              const data = await res.json();
+              setSavingEdit(false);
+              if (!res.ok) {
+                toast.error(data.error || "Unable to update appointment.");
+                return;
+              }
+              toast.success(`Updated appointment ${editing.bookingCode}.`);
+              setEditing(null);
+              await load();
+            }}
+            className="grid gap-3.5 sm:grid-cols-2"
+          >
+            <div className="space-y-1.5">
+              <Label>Patient Name</Label>
+              <Input
+                required
+                value={editForm.patientName}
+                onChange={(e) => setEditForm((p) => ({ ...p, patientName: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>10-Digit Mobile</Label>
+              <Input
+                required
+                value={editForm.patientPhone}
+                onChange={(e) => setEditForm((p) => ({ ...p, patientPhone: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Email (optional)</Label>
+              <Input
+                type="email"
+                value={editForm.patientEmail}
+                onChange={(e) => setEditForm((p) => ({ ...p, patientEmail: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Age</Label>
+              <Input
+                type="number"
+                min={0}
+                max={120}
+                value={editForm.patientAge}
+                onChange={(e) => setEditForm((p) => ({ ...p, patientAge: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Gender</Label>
+              <Select
+                value={editForm.patientGender}
+                onValueChange={(v) =>
+                  setEditForm((p) => ({ ...p, patientGender: v as "MALE" | "FEMALE" | "OTHER" }))
+                }
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="MALE">Male</SelectItem>
+                  <SelectItem value="FEMALE">Female</SelectItem>
+                  <SelectItem value="OTHER">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Status</Label>
+              <Select
+                value={editForm.status}
+                onValueChange={(v) =>
+                  setEditForm((p) => ({ ...p, status: v as AppointmentRecord["status"] }))
+                }
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PENDING">Pending</SelectItem>
+                  <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                  <SelectItem value="COMPLETED">Completed</SelectItem>
+                  <SelectItem value="NO_SHOW">No-Show</SelectItem>
+                  <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Reason / Notes</Label>
+              <Input
+                value={editForm.reason}
+                onChange={(e) => setEditForm((p) => ({ ...p, reason: e.target.value }))}
+              />
+            </div>
+            <DialogFooter className="sm:col-span-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingEdit}>
+                {savingEdit ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AdminDeleteDialog
+        open={Boolean(deletingTarget)}
+        onOpenChange={(open) => !open && setDeletingTarget(null)}
+        title="Delete Appointment"
+        itemName={
+          deletingTarget
+            ? `${deletingTarget.bookingCode} (${deletingTarget.patientName})`
+            : undefined
+        }
+        description="This permanently removes the appointment record from the database and frees the slot."
+        deleting={deleting}
+        onConfirm={async () => {
+          if (!deletingTarget) return;
+          setDeleting(true);
+          const res = await fetch(`/api/appointments/${deletingTarget.id}`, {
+            method: "DELETE",
+          });
+          const data = await res.json();
+          setDeleting(false);
+          if (!res.ok) {
+            toast.error(data.error || "Unable to delete appointment.");
+            return;
+          }
+          toast.success(`Deleted appointment ${deletingTarget.bookingCode}.`);
+          setDeletingTarget(null);
+          await load();
+        }}
       />
     </div>
   );

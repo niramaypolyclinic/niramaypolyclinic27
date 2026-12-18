@@ -57,6 +57,37 @@ export const updateOrderActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("MARK_COD_PAID"),
   }),
+  z.object({
+    action: z.literal("EDIT_DETAILS"),
+    customerName: z.string().trim().min(2, "Customer name is required."),
+    customerPhone: z
+      .string()
+      .trim()
+      .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number."),
+    customerEmail: z
+      .string()
+      .trim()
+      .email("Enter a valid email address.")
+      .optional()
+      .or(z.literal("")),
+    deliveryAddress: z
+      .string()
+      .trim()
+      .min(5, "Delivery address must be at least 5 characters."),
+    pincode: z.string().trim().regex(/^\d{6}$/, "Enter a valid 6-digit PIN code."),
+    landmark: z.string().trim().max(150).optional().or(z.literal("")),
+    orderStatus: z.enum([
+      "PENDING",
+      "CONFIRMED",
+      "PROCESSING",
+      "SHIPPED",
+      "OUT_FOR_DELIVERY",
+      "DELIVERED",
+      "CANCELLED",
+      "RETURNED",
+    ]),
+    paymentStatus: z.enum(["UNPAID", "PAID", "REFUNDED"]),
+  }),
 ]);
 
 export const addMedicineBatchSchema = z.object({
@@ -66,6 +97,15 @@ export const addMedicineBatchSchema = z.object({
   quantity: z.coerce.number().int().min(1, "Quantity must be at least 1."),
   costPrice: z.coerce.number().nonnegative(),
   supplierName: z.string().trim().optional(),
+});
+
+export const updateMedicineBatchSchema = z.object({
+  batchId: z.string().trim().min(1, "Batch ID is required."),
+  batchNumber: z.string().trim().min(2, "Batch number is required."),
+  expiryDate: dateStringSchema,
+  availableQuantity: z.coerce.number().int().min(0, "Quantity cannot be negative."),
+  costPrice: z.coerce.number().nonnegative(),
+  supplierName: z.string().trim().optional().or(z.literal("")),
 });
 
 export const adjustMedicineStockSchema = z.object({

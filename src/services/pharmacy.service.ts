@@ -832,3 +832,138 @@ export async function listPharmacyOrders(filters?: {
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
+
+export async function editOrderDetails(
+  orderId: string,
+  updates: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail?: string;
+    deliveryAddress: string;
+    pincode: string;
+    landmark?: string;
+    orderStatus: OrderStatus;
+    paymentStatus: "UNPAID" | "PAID" | "REFUNDED";
+  }
+): Promise<PharmacyOrderRecord> {
+  if (isDatabaseConfigured()) {
+    const existing = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!existing) throw new NotFoundError("Pharmacy order not found.");
+
+    if (
+      updates.orderStatus !== existing.orderStatus &&
+      (updates.orderStatus === "CANCELLED" || updates.orderStatus === "RETURNED")
+    ) {
+      await updateOrderStatus(orderId, updates.orderStatus, "Updated by Admin");
+    }
+
+    const updated = await prisma.order.update({
+      where: { id: orderId },
+      data: {
+        customerName: updates.customerName,
+        customerPhone: updates.customerPhone,
+        customerEmail: updates.customerEmail?.trim() || null,
+        deliveryAddress: updates.deliveryAddress,
+        pincode: updates.pincode,
+        landmark: updates.landmark?.trim() || null,
+        orderStatus: updates.orderStatus,
+        paymentStatus: updates.paymentStatus,
+      },
+      include: { items: { include: { medicine: { select: { slug: true } } } } },
+    });
+    return mapPrismaOrder(updated);
+  }
+
+  const store = getOperationsStore();
+  const existing = store.orders.get(orderId);
+  if (!existing) throw new NotFoundError("Pharmacy order not found.");
+
+  const updated: PharmacyOrderRecord = {
+    ...existing,
+    customerName: updates.customerName,
+    customerPhone: updates.customerPhone,
+    customerEmail: updates.customerEmail?.trim() || undefined,
+    deliveryAddress: updates.deliveryAddress,
+    pincode: updates.pincode,
+    landmark: updates.landmark?.trim() || undefined,
+    orderStatus: updates.orderStatus,
+    paymentStatus: updates.paymentStatus,
+    updatedAt: new Date().toISOString(),
+  };
+  store.orders.set(orderId, updated);
+  return updated;
+}
+
+export async function deleteOrder(
+  orderId: string,
+  now: Date = new Date()
+): Promise<void> {
+  const todayStr = getTodayIST(now);
+
+  if (isDatabaseConfigured()) {
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: true },
+      });
+      if (!existing) throw new NotFoundError("Pharmacy order not found.");
+
+      const alreadyRestored =
+        existing.orderStatus === "CANCELLED" ||
+        existing.orderStatus === "RETURNED";
+
+      if (!alreadyRestored) {
+        for (const item of existing.items) {
+          const allocs =
+            (item.batchAllocationsJson as {
+              batchId: string;
+              batchNumber: string;
+              quantity: number;
+            }[]) ?? [];
+          for (const alloc of allocs) {
+            await tx.medicineBatch.updateMany({
+              where: { id: alloc.batchId },
+              data: { availableQuantity: { increment: alloc.quantity } },
+            });
+          }
+          const sellable = await tx.medicineBatch.aggregate({
+            where: {
+              medicineId: item.medicineId,
+              availableQuantity: { gt: 0 },
+              expiryDate: { gte: todayStr },
+            },
+            _sum: { availableQuantity: true },
+          });
+          const balanceAfter = sellable._sum.availableQuantity ?? 0;
+          await tx.medicine.update({
+            where: { id: item.medicineId },
+            data: { stockQuantity: balanceAfter },
+          });
+        }
+      }
+
+      await tx.order.delete({ where: { id: orderId } });
+    });
+    return;
+  }
+
+  const store = getOperationsStore();
+  const existing = store.orders.get(orderId);
+  if (!existing) throw new NotFoundError("Pharmacy order not found.");
+
+  if (
+    existing.orderStatus !== "CANCELLED" &&
+    existing.orderStatus !== "RETURNED"
+  ) {
+    for (const item of existing.items) {
+      restoreAllocatedBatches(
+        item.medicineId,
+        item.batchAllocations,
+        existing.orderNumber,
+        "Order deleted by admin",
+        now
+      );
+    }
+  }
+  store.orders.delete(orderId);
+}

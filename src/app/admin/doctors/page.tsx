@@ -1,12 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDeleteDialog } from "@/components/admin/admin-delete-dialog";
 import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -23,6 +31,22 @@ export default function AdminDoctorsPage() {
   const [doctors, setDoctors] = useState<PublicDoctor[]>([]);
   const [departments, setDepartments] = useState<PublicDepartment[]>([]);
   const [selected, setSelected] = useState<PublicDoctor | null>(null);
+  const [editing, setEditing] = useState<PublicDoctor | null>(null);
+  const [editForm, setEditForm] = useState({
+    fullName: "",
+    qualification: "",
+    specialization: "",
+    departmentSlug: "",
+    experienceYears: "8",
+    consultationFee: "650",
+    workingHoursLabel: "10:00 AM - 2:00 PM",
+    slotDurationMinutes: "15",
+    biography: "",
+    isActive: true,
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingTarget, setDeletingTarget] = useState<PublicDoctor | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [form, setForm] = useState({
     fullName: "",
     qualification: "",
@@ -262,9 +286,41 @@ export default function AdminDoctorsPage() {
                 <Button
                   size="sm"
                   variant="outline"
+                  onClick={() => {
+                    setEditing(doc);
+                    setEditForm({
+                      fullName: doc.fullName,
+                      qualification: doc.qualification,
+                      specialization: doc.specialization,
+                      departmentSlug: doc.departmentSlug,
+                      experienceYears: String(doc.experienceYears),
+                      consultationFee: String(doc.consultationFee),
+                      workingHoursLabel: doc.workingHoursLabel,
+                      slotDurationMinutes: String(doc.slotDurationMinutes),
+                      biography: doc.biography,
+                      isActive: doc.isActive,
+                    });
+                  }}
+                >
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={() => toggleActive(doc)}
                 >
                   {doc.isActive ? "Deactivate" : "Activate"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setDeletingTarget(doc)}
+                  aria-label={`Delete ${doc.fullName}`}
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  Delete
                 </Button>
               </div>
             </CardContent>
@@ -300,6 +356,162 @@ export default function AdminDoctorsPage() {
               ]
             : []
         }
+      />
+
+      <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-clinic-navy">
+              Edit Doctor Profile
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editing) return;
+              setSavingEdit(true);
+              const res = await fetch("/api/admin/doctors", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  ...editing,
+                  ...editForm,
+                  experienceYears: Number(editForm.experienceYears),
+                  consultationFee: Number(editForm.consultationFee),
+                  slotDurationMinutes: Number(editForm.slotDurationMinutes),
+                }),
+              });
+              const data = await res.json();
+              setSavingEdit(false);
+              if (!res.ok) {
+                toast.error(data.error || "Unable to update doctor.");
+                return;
+              }
+              toast.success(`Updated ${data.doctor.fullName}.`);
+              setEditing(null);
+              await refresh();
+            }}
+            className="grid gap-3.5 sm:grid-cols-2"
+          >
+            <div className="space-y-1.5">
+              <Label>Full Name</Label>
+              <Input
+                required
+                value={editForm.fullName}
+                onChange={(e) => setEditForm((p) => ({ ...p, fullName: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Qualification</Label>
+              <Input
+                required
+                value={editForm.qualification}
+                onChange={(e) => setEditForm((p) => ({ ...p, qualification: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Specialization</Label>
+              <Input
+                required
+                value={editForm.specialization}
+                onChange={(e) => setEditForm((p) => ({ ...p, specialization: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Department</Label>
+              <Select
+                value={editForm.departmentSlug}
+                onValueChange={(v) => setEditForm((p) => ({ ...p, departmentSlug: v }))}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {departments.map((d) => (
+                    <SelectItem key={d.id} value={d.slug}>{d.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Experience (Years)</Label>
+              <Input
+                type="number"
+                required
+                value={editForm.experienceYears}
+                onChange={(e) => setEditForm((p) => ({ ...p, experienceYears: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Consultation Fee (₹)</Label>
+              <Input
+                type="number"
+                required
+                value={editForm.consultationFee}
+                onChange={(e) => setEditForm((p) => ({ ...p, consultationFee: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Working Hours</Label>
+              <Input
+                required
+                value={editForm.workingHoursLabel}
+                onChange={(e) => setEditForm((p) => ({ ...p, workingHoursLabel: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Slot Duration (min)</Label>
+              <Input
+                type="number"
+                min={10}
+                max={60}
+                value={editForm.slotDurationMinutes}
+                onChange={(e) => setEditForm((p) => ({ ...p, slotDurationMinutes: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Biography</Label>
+              <Textarea
+                rows={3}
+                required
+                value={editForm.biography}
+                onChange={(e) => setEditForm((p) => ({ ...p, biography: e.target.value }))}
+              />
+            </div>
+            <DialogFooter className="sm:col-span-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingEdit}>
+                {savingEdit ? "Saving..." : "Save Doctor"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AdminDeleteDialog
+        open={Boolean(deletingTarget)}
+        onOpenChange={(open) => !open && setDeletingTarget(null)}
+        title="Delete Doctor Profile"
+        itemName={deletingTarget?.fullName}
+        description="Unreferenced doctor profiles and their schedules will be permanently removed."
+        deleting={deleting}
+        onConfirm={async () => {
+          if (!deletingTarget) return;
+          setDeleting(true);
+          const res = await fetch(
+            `/api/admin/doctors?id=${encodeURIComponent(deletingTarget.id)}`,
+            { method: "DELETE" }
+          );
+          const data = await res.json();
+          setDeleting(false);
+          if (!res.ok) {
+            toast.error(data.error || "Unable to delete doctor.");
+            return;
+          }
+          toast.success(`Deleted ${deletingTarget.fullName}.`);
+          setDeletingTarget(null);
+          await refresh();
+        }}
       />
     </div>
   );

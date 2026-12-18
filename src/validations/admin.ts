@@ -60,8 +60,15 @@ export const upsertDiagnosticServiceSchema = z.object({
 });
 
 export const createMedicineCategorySchema = z.object({
+  id: z.string().optional(),
   name: z.string().trim().min(2, "Category name is required."),
   description: z.string().trim().min(4),
+});
+
+export const updateMedicineCategorySchema = z.object({
+  id: z.string().trim().min(1, "Category ID is required."),
+  name: z.string().trim().min(2, "Category name is required."),
+  description: z.string().trim().min(4, "Description must be at least 4 characters."),
 });
 
 export const upsertMedicineSchema = z.object({
@@ -86,6 +93,36 @@ export const createStaffSchema = z.object({
   phone: z.string().trim().regex(/^[6-9]\d{9}$/),
   role: z.enum(["ADMIN", "STAFF", "DOCTOR"]),
   departmentName: z.string().trim().optional(),
+});
+
+export const updateStaffSchema = z.object({
+  id: z.string().trim().min(1, "Staff ID is required."),
+  fullName: z.string().trim().min(2, "Full name is required.").optional(),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number.")
+    .optional(),
+  role: z.enum(["ADMIN", "STAFF", "DOCTOR"]).optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const updatePatientSchema = z.object({
+  originalPhone: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, "Valid original phone number is required."),
+  fullName: z.string().trim().min(2, "Patient full name is required."),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number."),
+  email: z
+    .string()
+    .trim()
+    .email("Enter a valid email address.")
+    .optional()
+    .or(z.literal("")),
 });
 
 export const updateClinicSettingsSchema = z.object({

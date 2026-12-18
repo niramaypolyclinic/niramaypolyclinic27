@@ -933,3 +933,87 @@ export async function getAppointmentStats(now: Date = new Date()) {
     cancelledCount: all.filter((a) => a.status === "CANCELLED").length,
   };
 }
+
+export async function editAppointment(
+  appointmentId: string,
+  updates: {
+    patientName: string;
+    patientPhone: string;
+    patientEmail?: string;
+    patientAge: number;
+    patientGender: "MALE" | "FEMALE" | "OTHER";
+    reason?: string;
+    status: AppointmentStatus;
+  }
+): Promise<AppointmentRecord> {
+  const releaseSlot =
+    updates.status === "CANCELLED" ||
+    updates.status === "COMPLETED" ||
+    updates.status === "NO_SHOW";
+
+  if (isDatabaseConfigured()) {
+    const existing = await prisma.appointment.findUnique({
+      where: { id: appointmentId },
+    });
+    if (!existing) throw new NotFoundError("Appointment not found.");
+
+    const nextActiveSlotKey = releaseSlot
+      ? null
+      : buildActiveSlotKey(
+          existing.doctorId,
+          existing.appointmentDate,
+          existing.slotTime
+        );
+
+    const updated = await prisma.appointment.update({
+      where: { id: appointmentId },
+      data: {
+        patientName: updates.patientName,
+        patientPhone: updates.patientPhone,
+        patientEmail: updates.patientEmail?.trim() || null,
+        patientAge: updates.patientAge,
+        patientGender: updates.patientGender,
+        reason: updates.reason?.trim() || null,
+        status: updates.status,
+        activeSlotKey: nextActiveSlotKey,
+      },
+      include: { doctor: true, department: true },
+    });
+    return mapPrismaAppointment(updated);
+  }
+
+  const store = getOperationsStore();
+  const existing = store.appointments.get(appointmentId);
+  if (!existing) throw new NotFoundError("Appointment not found.");
+
+  const updated: AppointmentRecord = {
+    ...existing,
+    patientName: updates.patientName,
+    patientPhone: updates.patientPhone,
+    patientEmail: updates.patientEmail?.trim() || undefined,
+    patientAge: updates.patientAge,
+    patientGender: updates.patientGender,
+    reason: updates.reason?.trim() || undefined,
+    status: updates.status,
+    updatedAt: new Date().toISOString(),
+  };
+  store.appointments.set(updated.id, updated);
+  return updated;
+}
+
+export async function deleteAppointment(appointmentId: string): Promise<void> {
+  if (isDatabaseConfigured()) {
+    const existing = await prisma.appointment.findUnique({
+      where: { id: appointmentId },
+    });
+    if (!existing) throw new NotFoundError("Appointment not found.");
+    await prisma.appointment.delete({ where: { id: appointmentId } });
+    return;
+  }
+
+  const store = getOperationsStore();
+  if (!store.appointments.has(appointmentId)) {
+    throw new NotFoundError("Appointment not found.");
+  }
+  store.appointments.delete(appointmentId);
+}

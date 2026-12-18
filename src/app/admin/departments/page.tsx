@@ -1,12 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, Plus, Trash2 } from "lucide-react";
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDeleteDialog } from "@/components/admin/admin-delete-dialog";
 import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +25,15 @@ type AdminDept = PublicDepartment & { doctorCount: number };
 export default function AdminDepartmentsPage() {
   const [departments, setDepartments] = useState<AdminDept[]>([]);
   const [selected, setSelected] = useState<AdminDept | null>(null);
+  const [editing, setEditing] = useState<AdminDept | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    shortDescription: "",
+    description: "",
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingTarget, setDeletingTarget] = useState<AdminDept | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [form, setForm] = useState({
     name: "",
     shortDescription: "",
@@ -188,18 +205,34 @@ export default function AdminDepartmentsPage() {
                 <Button
                   size="sm"
                   variant="outline"
+                  onClick={() => {
+                    setEditing(dept);
+                    setEditForm({
+                      name: dept.name,
+                      shortDescription: dept.shortDescription,
+                      description: dept.description,
+                    });
+                  }}
+                >
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={() => toggleActive(dept)}
                 >
                   {dept.isActive ? "Deactivate" : "Activate"}
                 </Button>
                 <Button
-                  size="icon"
+                  size="sm"
                   variant="ghost"
-                  className="text-destructive"
-                  onClick={() => handleDelete(dept)}
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setDeletingTarget(dept)}
                   aria-label={`Delete ${dept.name}`}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  Delete
                 </Button>
               </div>
             </CardContent>
@@ -235,6 +268,96 @@ export default function AdminDepartmentsPage() {
               ]
             : []
         }
+      />
+
+      <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-lg rounded-2xl bg-white">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-clinic-navy">Edit Department</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editing) return;
+              setSavingEdit(true);
+              const res = await fetch("/api/admin/departments", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  id: editing.id,
+                  name: editForm.name,
+                  shortDescription: editForm.shortDescription,
+                  description: editForm.description,
+                  iconName: editing.iconName,
+                  highlights: editing.highlights,
+                  isActive: editing.isActive,
+                }),
+              });
+              const data = await res.json();
+              setSavingEdit(false);
+              if (!res.ok) {
+                toast.error(data.error || "Unable to update department.");
+                return;
+              }
+              toast.success(`Updated "${data.department.name}".`);
+              setEditing(null);
+              await refresh();
+            }}
+            className="space-y-3.5"
+          >
+            <div className="space-y-1.5">
+              <Label>Department Name</Label>
+              <Input
+                required
+                value={editForm.name}
+                onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Short Description</Label>
+              <Input
+                required
+                value={editForm.shortDescription}
+                onChange={(e) =>
+                  setEditForm((p) => ({ ...p, shortDescription: e.target.value }))
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Full Description</Label>
+              <Textarea
+                rows={3}
+                required
+                value={editForm.description}
+                onChange={(e) => setEditForm((p) => ({ ...p, description: e.target.value }))}
+              />
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingEdit}>
+                {savingEdit ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AdminDeleteDialog
+        open={Boolean(deletingTarget)}
+        onOpenChange={(open) => !open && setDeletingTarget(null)}
+        title="Delete Department"
+        itemName={deletingTarget?.name}
+        description="Unreferenced medical departments will be permanently removed."
+        deleting={deleting}
+        onConfirm={async () => {
+          if (!deletingTarget) return;
+          setDeleting(true);
+          await handleDelete(deletingTarget);
+          setDeleting(false);
+          setDeletingTarget(null);
+        }}
       />
     </div>
   );

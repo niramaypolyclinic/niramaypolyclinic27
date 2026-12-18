@@ -4,6 +4,8 @@ import { handleApiError } from "@/lib/api-response";
 import { ForbiddenError } from "@/lib/errors";
 import { requireRole } from "@/lib/permissions";
 import {
+  deleteOrder,
+  editOrderDetails,
   markOrderCodPaid,
   updateOrderStatus,
   verifyOrderPrescription,
@@ -42,6 +44,15 @@ export async function PATCH(
       return NextResponse.json({ order });
     }
 
+    if (parsed.action === "EDIT_DETAILS") {
+      if (session?.user.role === "PATIENT") {
+        throw new ForbiddenError("Only clinic staff or admin may edit order details.");
+      }
+      const order = await editOrderDetails(id, parsed);
+      revalidateTag("clinic-catalog", { expire: 0 });
+      return NextResponse.json({ order });
+    }
+
     const order = await updateOrderStatus(
       id,
       parsed.orderStatus,
@@ -49,6 +60,21 @@ export async function PATCH(
     );
     revalidateTag("clinic-catalog", { expire: 0 });
     return NextResponse.json({ order });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireRole(["ADMIN", "STAFF"]);
+    const { id } = await context.params;
+    await deleteOrder(id);
+    revalidateTag("clinic-catalog", { expire: 0 });
+    return NextResponse.json({ deleted: true });
   } catch (error) {
     return handleApiError(error);
   }

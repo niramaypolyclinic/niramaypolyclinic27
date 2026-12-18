@@ -1,13 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Eye, Plus } from "lucide-react";
+import { AlertTriangle, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDeleteDialog } from "@/components/admin/admin-delete-dialog";
 import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -45,6 +53,16 @@ export default function AdminInventoryPage() {
   const [data, setData] = useState<InventoryOverviewResponse | null>(null);
   const [selectedBatch, setSelectedBatch] = useState<MedicineBatchRecord | null>(null);
   const [selectedTx, setSelectedTx] = useState<InventoryTransactionRecord | null>(null);
+  const [editingBatch, setEditingBatch] = useState<MedicineBatchRecord | null>(null);
+  const [editBatchForm, setEditBatchForm] = useState({
+    batchNumber: "",
+    expiryDate: "",
+    availableQuantity: "0",
+    costPrice: "0",
+    supplierName: "",
+  });
+  const [deletingBatch, setDeletingBatch] = useState<MedicineBatchRecord | null>(null);
+  const [busyBatch, setBusyBatch] = useState(false);
   const [batchForm, setBatchForm] = useState({
     medicineId: "",
     batchNumber: "",
@@ -253,7 +271,7 @@ export default function AdminInventoryPage() {
                 <TableHead>Expiry Date</TableHead>
                 <TableHead>Available Qty</TableHead>
                 <TableHead className="hidden sm:table-cell">Supplier</TableHead>
-                <TableHead className="text-right">Details</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -279,14 +297,43 @@ export default function AdminInventoryPage() {
                     {b.supplierName}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setSelectedBatch(b)}
-                    >
-                      <Eye className="mr-1.5 h-3.5 w-3.5" />
-                      Details
-                    </Button>
+                    <div className="flex justify-end gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSelectedBatch(b)}
+                      >
+                        <Eye className="mr-1.5 h-3.5 w-3.5" />
+                        Details
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingBatch(b);
+                          setEditBatchForm({
+                            batchNumber: b.batchNumber,
+                            expiryDate: b.expiryDate,
+                            availableQuantity: String(b.availableQuantity),
+                            costPrice: String(b.costPrice),
+                            supplierName: b.supplierName ?? "",
+                          });
+                        }}
+                      >
+                        <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setDeletingBatch(b)}
+                        aria-label={`Delete batch ${b.batchNumber}`}
+                      >
+                        <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                        Delete
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -427,6 +474,138 @@ export default function AdminInventoryPage() {
               ]
             : []
         }
+      />
+
+      <Dialog open={Boolean(editingBatch)} onOpenChange={(open) => !open && setEditingBatch(null)}>
+        <DialogContent className="sm:max-w-md rounded-2xl bg-white">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-clinic-navy">
+              Edit Batch — {editingBatch?.medicineName}
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editingBatch) return;
+              setBusyBatch(true);
+              const res = await fetch("/api/pharmacy/inventory", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  batchId: editingBatch.id,
+                  batchNumber: editBatchForm.batchNumber,
+                  expiryDate: editBatchForm.expiryDate,
+                  availableQuantity: Number(editBatchForm.availableQuantity),
+                  costPrice: Number(editBatchForm.costPrice),
+                  supplierName: editBatchForm.supplierName,
+                }),
+              });
+              const json = await res.json();
+              setBusyBatch(false);
+              if (!res.ok) {
+                toast.error(json.error || "Unable to update batch.");
+                return;
+              }
+              toast.success(`Updated batch ${editBatchForm.batchNumber}.`);
+              setEditingBatch(null);
+              await load();
+            }}
+            className="grid gap-3.5 sm:grid-cols-2"
+          >
+            <div className="space-y-1.5">
+              <Label>Batch Number</Label>
+              <Input
+                required
+                value={editBatchForm.batchNumber}
+                onChange={(e) =>
+                  setEditBatchForm((p) => ({ ...p, batchNumber: e.target.value }))
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Expiry Date</Label>
+              <Input
+                type="date"
+                required
+                value={editBatchForm.expiryDate}
+                onChange={(e) =>
+                  setEditBatchForm((p) => ({ ...p, expiryDate: e.target.value }))
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Available Quantity</Label>
+              <Input
+                type="number"
+                min={0}
+                required
+                value={editBatchForm.availableQuantity}
+                onChange={(e) =>
+                  setEditBatchForm((p) => ({ ...p, availableQuantity: e.target.value }))
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Cost Price (₹)</Label>
+              <Input
+                type="number"
+                min={0}
+                required
+                value={editBatchForm.costPrice}
+                onChange={(e) =>
+                  setEditBatchForm((p) => ({ ...p, costPrice: e.target.value }))
+                }
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Supplier Name</Label>
+              <Input
+                value={editBatchForm.supplierName}
+                onChange={(e) =>
+                  setEditBatchForm((p) => ({ ...p, supplierName: e.target.value }))
+                }
+              />
+            </div>
+            <DialogFooter className="sm:col-span-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditingBatch(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busyBatch}>
+                {busyBatch ? "Saving..." : "Save Batch"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AdminDeleteDialog
+        open={Boolean(deletingBatch)}
+        onOpenChange={(open) => !open && setDeletingBatch(null)}
+        title="Delete Medicine Batch"
+        itemName={
+          deletingBatch
+            ? `${deletingBatch.batchNumber} (${deletingBatch.medicineName})`
+            : undefined
+        }
+        description="Deleting this batch permanently removes it and recalculates available sellable stock."
+        deleting={busyBatch}
+        onConfirm={async () => {
+          if (!deletingBatch) return;
+          setBusyBatch(true);
+          const res = await fetch(
+            `/api/pharmacy/inventory?batchId=${encodeURIComponent(deletingBatch.id)}`,
+            { method: "DELETE" }
+          );
+          const json = await res.json();
+          setBusyBatch(false);
+          if (!res.ok) {
+            toast.error(json.error || "Unable to delete batch.");
+            return;
+          }
+          toast.success(`Deleted batch ${deletingBatch.batchNumber}.`);
+          setDeletingBatch(null);
+          await load();
+        }}
       />
     </div>
   );

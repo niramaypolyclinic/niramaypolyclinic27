@@ -29,4 +29,19 @@ export const updateDiagnosticBookingSchema = z.object({
     "COMPLETED",
     "CANCELLED",
   ]),
+  patientName: z.string().trim().min(2).optional(),
+  patientPhone: z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit Indian mobile number.")
+    .optional(),
+  patientEmail: z
+    .string()
+    .trim()
+    .email("Enter a valid email address.")
+    .optional()
+    .or(z.literal("")),
+  bookingDate: dateStringSchema.optional(),
+  slotTime: timeStringSchema.optional(),
+  notes: z.string().trim().max(400).optional().or(z.literal("")),
 });

@@ -1,12 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDeleteDialog } from "@/components/admin/admin-delete-dialog";
 import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -35,6 +43,15 @@ export default function AdminStaffPage() {
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [selectedStaff, setSelectedStaff] = useState<StaffMemberRecord | null>(null);
   const [selectedAudit, setSelectedAudit] = useState<AuditLogRecord | null>(null);
+  const [editingStaff, setEditingStaff] = useState<StaffMemberRecord | null>(null);
+  const [editStaffForm, setEditStaffForm] = useState({
+    fullName: "",
+    phone: "",
+    role: "STAFF" as StaffRoleType,
+    isActive: true,
+  });
+  const [deletingStaff, setDeletingStaff] = useState<StaffMemberRecord | null>(null);
+  const [busyStaff, setBusyStaff] = useState(false);
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -243,11 +260,37 @@ export default function AdminStaffPage() {
                       <Button
                         size="sm"
                         variant="outline"
+                        onClick={() => {
+                          setEditingStaff(m);
+                          setEditStaffForm({
+                            fullName: m.fullName,
+                            phone: m.phone,
+                            role: m.role,
+                            isActive: m.isActive,
+                          });
+                        }}
+                      >
+                        <Pencil className="mr-1 h-3.5 w-3.5" />
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
                         onClick={() =>
                           updateMember(m.id, { isActive: !m.isActive })
                         }
                       >
                         {m.isActive ? "Disable" : "Enable"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setDeletingStaff(m)}
+                        aria-label={`Delete ${m.fullName}`}
+                      >
+                        <Trash2 className="mr-1 h-3.5 w-3.5" />
+                        Delete
                       </Button>
                     </div>
                   </TableCell>
@@ -368,6 +411,109 @@ export default function AdminStaffPage() {
               ]
             : []
         }
+      />
+
+      <Dialog open={Boolean(editingStaff)} onOpenChange={(open) => !open && setEditingStaff(null)}>
+        <DialogContent className="sm:max-w-md rounded-2xl bg-white">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-clinic-navy">Edit Staff Account</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editingStaff) return;
+              setBusyStaff(true);
+              const res = await fetch("/api/admin/staff", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  id: editingStaff.id,
+                  fullName: editStaffForm.fullName,
+                  phone: editStaffForm.phone,
+                  role: editStaffForm.role,
+                  isActive: editStaffForm.isActive,
+                }),
+              });
+              const data = await res.json();
+              setBusyStaff(false);
+              if (!res.ok) {
+                toast.error(data.error || "Unable to update staff account.");
+                return;
+              }
+              toast.success(`Updated ${editStaffForm.fullName}.`);
+              setEditingStaff(null);
+              await refresh();
+            }}
+            className="space-y-3.5"
+          >
+            <div className="space-y-1.5">
+              <Label>Full Name</Label>
+              <Input
+                required
+                value={editStaffForm.fullName}
+                onChange={(e) => setEditStaffForm((p) => ({ ...p, fullName: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>10-Digit Mobile</Label>
+              <Input
+                required
+                value={editStaffForm.phone}
+                onChange={(e) => setEditStaffForm((p) => ({ ...p, phone: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Portal Role</Label>
+              <Select
+                value={editStaffForm.role}
+                onValueChange={(v) => setEditStaffForm((p) => ({ ...p, role: v as StaffRoleType }))}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ADMIN">ADMIN</SelectItem>
+                  <SelectItem value="STAFF">STAFF</SelectItem>
+                  <SelectItem value="DOCTOR">DOCTOR</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditingStaff(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busyStaff}>
+                {busyStaff ? "Saving..." : "Save Staff"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AdminDeleteDialog
+        open={Boolean(deletingStaff)}
+        onOpenChange={(open) => !open && setDeletingStaff(null)}
+        title="Delete Staff Account"
+        itemName={
+          deletingStaff ? `${deletingStaff.fullName} (${deletingStaff.email})` : undefined
+        }
+        description="Removes portal login access for this staff user (cannot delete self or the last active Admin)."
+        deleting={busyStaff}
+        onConfirm={async () => {
+          if (!deletingStaff) return;
+          setBusyStaff(true);
+          const res = await fetch(
+            `/api/admin/staff?id=${encodeURIComponent(deletingStaff.id)}`,
+            { method: "DELETE" }
+          );
+          const data = await res.json();
+          setBusyStaff(false);
+          if (!res.ok) {
+            toast.error(data.error || "Unable to delete staff account.");
+            return;
+          }
+          toast.success(`Deleted staff account ${deletingStaff.fullName}.`);
+          setDeletingStaff(null);
+          await refresh();
+        }}
       />
     </div>
   );

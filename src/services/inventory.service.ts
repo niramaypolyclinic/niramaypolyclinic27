@@ -524,3 +524,163 @@ export function restoreAllocatedBatches(
     createdAt: nowIso,
   });
 }
+
+export async function updateMedicineBatch(
+  input: {
+    batchId: string;
+    batchNumber: string;
+    expiryDate: string;
+    availableQuantity: number;
+    costPrice: number;
+    supplierName?: string;
+  },
+  now: Date = new Date()
+) {
+  const todayStr = getTodayIST(now);
+
+  if (isDatabaseConfigured()) {
+    return prisma.$transaction(async (tx) => {
+      const existing = await tx.medicineBatch.findUnique({
+        where: { id: input.batchId },
+        include: { medicine: true },
+      });
+      if (!existing) throw new NotFoundError("Medicine batch not found.");
+
+      const delta = input.availableQuantity - existing.availableQuantity;
+      const updatedBatch = await tx.medicineBatch.update({
+        where: { id: input.batchId },
+        data: {
+          batchNumber: input.batchNumber,
+          expiryDate: input.expiryDate,
+          availableQuantity: input.availableQuantity,
+          costPrice: input.costPrice,
+          supplierName: input.supplierName?.trim() || null,
+        },
+      });
+
+      const sellable = await tx.medicineBatch.aggregate({
+        where: {
+          medicineId: existing.medicineId,
+          availableQuantity: { gt: 0 },
+          expiryDate: { gte: todayStr },
+        },
+        _sum: { availableQuantity: true },
+      });
+      const newStockQuantity = sellable._sum.availableQuantity ?? 0;
+
+      await tx.medicine.update({
+        where: { id: existing.medicineId },
+        data: { stockQuantity: newStockQuantity },
+      });
+
+      if (delta !== 0) {
+        await tx.inventoryTransaction.create({
+          data: {
+            medicineId: existing.medicineId,
+            batchId: updatedBatch.id,
+            type: "MANUAL_ADJUST",
+            quantityDelta: delta,
+            balanceAfter: newStockQuantity,
+            note: `Edited batch ${updatedBatch.batchNumber} (${existing.availableQuantity} -> ${input.availableQuantity})`,
+          },
+        });
+      }
+
+      return { batch: updatedBatch, newStockQuantity };
+    });
+  }
+
+  const store = getOperationsStore();
+  const existing = store.batches.get(input.batchId);
+  if (!existing) throw new NotFoundError("Medicine batch not found.");
+  const delta = input.availableQuantity - existing.availableQuantity;
+
+  const updated: MedicineBatchRecord = {
+    ...existing,
+    batchNumber: input.batchNumber,
+    expiryDate: input.expiryDate,
+    availableQuantity: input.availableQuantity,
+    costPrice: input.costPrice,
+    supplierName: input.supplierName?.trim() || undefined,
+  };
+  store.batches.set(updated.id, updated);
+  const newStockQuantity = syncMedicineStockFromBatches(existing.medicineId, todayStr);
+  if (delta !== 0) {
+    store.inventoryTransactions.push({
+      id: nextSequenceId("inv"),
+      medicineId: existing.medicineId,
+      medicineName: existing.medicineName,
+      batchId: updated.id,
+      batchNumber: updated.batchNumber,
+      type: "MANUAL_ADJUST",
+      quantityDelta: delta,
+      balanceAfter: newStockQuantity,
+      note: `Edited batch ${updated.batchNumber} (${existing.availableQuantity} -> ${input.availableQuantity})`,
+      createdAt: now.toISOString(),
+    });
+  }
+  return { batch: updated, newStockQuantity };
+}
+
+export async function deleteMedicineBatch(
+  batchId: string,
+  now: Date = new Date()
+): Promise<{ newStockQuantity: number }> {
+  const todayStr = getTodayIST(now);
+
+  if (isDatabaseConfigured()) {
+    return prisma.$transaction(async (tx) => {
+      const existing = await tx.medicineBatch.findUnique({
+        where: { id: batchId },
+      });
+      if (!existing) throw new NotFoundError("Medicine batch not found.");
+
+      await tx.medicineBatch.delete({ where: { id: batchId } });
+
+      const sellable = await tx.medicineBatch.aggregate({
+        where: {
+          medicineId: existing.medicineId,
+          availableQuantity: { gt: 0 },
+          expiryDate: { gte: todayStr },
+        },
+        _sum: { availableQuantity: true },
+      });
+      const newStockQuantity = sellable._sum.availableQuantity ?? 0;
+
+      await tx.medicine.update({
+        where: { id: existing.medicineId },
+        data: { stockQuantity: newStockQuantity },
+      });
+
+      await tx.inventoryTransaction.create({
+        data: {
+          medicineId: existing.medicineId,
+          batchId: null,
+          type: "MANUAL_ADJUST",
+          quantityDelta: -existing.availableQuantity,
+          balanceAfter: newStockQuantity,
+          note: `Deleted batch ${existing.batchNumber} (removed ${existing.availableQuantity} units)`,
+        },
+      });
+
+      return { newStockQuantity };
+    });
+  }
+
+  const store = getOperationsStore();
+  const existing = store.batches.get(batchId);
+  if (!existing) throw new NotFoundError("Medicine batch not found.");
+  store.batches.delete(batchId);
+  const newStockQuantity = syncMedicineStockFromBatches(existing.medicineId, todayStr);
+  store.inventoryTransactions.push({
+    id: nextSequenceId("inv"),
+    medicineId: existing.medicineId,
+    medicineName: existing.medicineName,
+    type: "MANUAL_ADJUST",
+    quantityDelta: -existing.availableQuantity,
+    balanceAfter: newStockQuantity,
+    note: `Deleted batch ${existing.batchNumber} (removed ${existing.availableQuantity} units)`,
+    createdAt: now.toISOString(),
+  });
+  return { newStockQuantity };
+}

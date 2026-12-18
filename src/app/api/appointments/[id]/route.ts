@@ -4,6 +4,8 @@ import { ForbiddenError } from "@/lib/errors";
 import { requireRole } from "@/lib/permissions";
 import {
   cancelAppointment,
+  deleteAppointment,
+  editAppointment,
   rescheduleAppointment,
   updateAppointmentStatus,
 } from "@/services/appointment.service";
@@ -55,8 +57,30 @@ export async function PATCH(
       return NextResponse.json({ appointment });
     }
 
+    if (parsed.action === "EDIT") {
+      if (session?.user.role === "PATIENT" || session?.user.role === "DOCTOR") {
+        throw new ForbiddenError("Only clinic administrators and staff may edit full appointment details.");
+      }
+      const appointment = await editAppointment(id, parsed);
+      return NextResponse.json({ appointment });
+    }
+
     const appointment = await updateAppointmentStatus(id, parsed.status);
     return NextResponse.json({ appointment });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    await requireRole(["ADMIN", "STAFF"]);
+    const { id } = await context.params;
+    await deleteAppointment(id);
+    return NextResponse.json({ deleted: true });
   } catch (error) {
     return handleApiError(error);
   }

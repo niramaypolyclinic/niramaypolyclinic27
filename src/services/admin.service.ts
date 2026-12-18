@@ -522,6 +522,49 @@ export async function upsertDoctor(input: {
   return created;
 }
 
+export async function deleteDoctor(id: string): Promise<void> {
+  if (isDatabaseConfigured()) {
+    const doc = await prisma.doctor.findUnique({
+      where: { id },
+      include: { _count: { select: { appointments: true } } },
+    });
+    if (!doc) throw new NotFoundError("Doctor not found.");
+    if (doc._count.appointments > 0) {
+      throw new PolicyError(
+        `Cannot delete "${doc.fullName}" because historical or active appointments exist. Set status to Inactive instead.`
+      );
+    }
+    await prisma.doctor.delete({ where: { id } });
+    await recordAuditLog({
+      action: "DELETE_DOCTOR",
+      entityType: "Doctor",
+      entityId: id,
+      summary: `Deleted doctor profile ${doc.fullName}.`,
+    });
+    return;
+  }
+
+  const store = getOperationsStore();
+  const doc = store.doctors.get(id);
+  if (!doc) throw new NotFoundError("Doctor not found.");
+  const hasAppointments = Array.from(store.appointments.values()).some(
+    (a) => a.doctorId === id || a.doctorSlug === doc.slug
+  );
+  if (hasAppointments) {
+    throw new PolicyError(
+      `Cannot delete "${doc.fullName}" because historical or active appointments exist. Set status to Inactive instead.`
+    );
+  }
+  store.doctors.delete(id);
+  store.schedules.delete(doc.slug);
+  await recordAuditLog({
+    action: "DELETE_DOCTOR",
+    entityType: "Doctor",
+    entityId: id,
+    summary: `Deleted doctor profile ${doc.fullName}.`,
+  });
+}
+
 // ============================================================================
 // DIAGNOSTIC SERVICES CRUD
 // ============================================================================
@@ -634,6 +677,48 @@ export async function upsertDiagnosticService(input: {
   return created;
 }
 
+export async function deleteDiagnosticService(id: string): Promise<void> {
+  if (isDatabaseConfigured()) {
+    const svc = await prisma.diagnosticService.findUnique({
+      where: { id },
+      include: { _count: { select: { bookings: true } } },
+    });
+    if (!svc) throw new NotFoundError("Diagnostic service not found.");
+    if (svc._count.bookings > 0) {
+      throw new PolicyError(
+        `Cannot delete "${svc.name}" because diagnostic bookings reference it. Set status to Inactive instead.`
+      );
+    }
+    await prisma.diagnosticService.delete({ where: { id } });
+    await recordAuditLog({
+      action: "DELETE_DIAGNOSTIC_SERVICE",
+      entityType: "DiagnosticService",
+      entityId: id,
+      summary: `Deleted diagnostic service ${svc.name}.`,
+    });
+    return;
+  }
+
+  const store = getOperationsStore();
+  const svc = store.diagnosticServices.get(id);
+  if (!svc) throw new NotFoundError("Diagnostic service not found.");
+  const hasBookings = Array.from(store.diagnosticBookings.values()).some(
+    (b) => b.serviceId === id || b.serviceSlug === svc.slug
+  );
+  if (hasBookings) {
+    throw new PolicyError(
+      `Cannot delete "${svc.name}" because diagnostic bookings reference it. Set status to Inactive instead.`
+    );
+  }
+  store.diagnosticServices.delete(id);
+  await recordAuditLog({
+    action: "DELETE_DIAGNOSTIC_SERVICE",
+    entityType: "DiagnosticService",
+    entityId: id,
+    summary: `Deleted diagnostic service ${svc.name}.`,
+  });
+}
+
 // ============================================================================
 // PHARMACY CATEGORIES & MEDICINES CRUD
 // ============================================================================
@@ -690,6 +775,95 @@ export async function createMedicineCategory(input: {
     summary: `Added pharmacy category ${created.name}.`,
   });
   return created;
+}
+
+export async function updateMedicineCategory(input: {
+  id: string;
+  name: string;
+  description: string;
+}): Promise<PublicMedicineCategory> {
+  if (isDatabaseConfigured()) {
+    const existing = await prisma.medicineCategory.findUnique({
+      where: { id: input.id },
+    });
+    if (!existing) throw new NotFoundError("Medicine category not found.");
+    const updated = await prisma.medicineCategory.update({
+      where: { id: input.id },
+      data: { name: input.name, description: input.description },
+      select: { id: true, slug: true, name: true, description: true },
+    });
+    await recordAuditLog({
+      action: "UPDATE_PHARMACY_CATEGORY",
+      entityType: "MedicineCategory",
+      entityId: updated.id,
+      summary: `Updated pharmacy category ${updated.name}.`,
+    });
+    return updated;
+  }
+
+  const store = getOperationsStore();
+  const existing = store.medicineCategories.get(input.id);
+  if (!existing) throw new NotFoundError("Medicine category not found.");
+  const updated: PublicMedicineCategory = {
+    ...existing,
+    name: input.name,
+    description: input.description,
+  };
+  store.medicineCategories.set(updated.id, updated);
+  for (const med of store.medicines.values()) {
+    if (med.categorySlug === existing.slug) {
+      store.medicines.set(med.id, { ...med, categoryName: updated.name });
+    }
+  }
+  await recordAuditLog({
+    action: "UPDATE_PHARMACY_CATEGORY",
+    entityType: "MedicineCategory",
+    entityId: updated.id,
+    summary: `Updated pharmacy category ${updated.name}.`,
+  });
+  return updated;
+}
+
+export async function deleteMedicineCategory(id: string): Promise<void> {
+  if (isDatabaseConfigured()) {
+    const cat = await prisma.medicineCategory.findUnique({
+      where: { id },
+      include: { _count: { select: { medicines: true } } },
+    });
+    if (!cat) throw new NotFoundError("Medicine category not found.");
+    if (cat._count.medicines > 0) {
+      throw new PolicyError(
+        `Cannot delete "${cat.name}" because ${cat._count.medicines} medicine(s) belong to it.`
+      );
+    }
+    await prisma.medicineCategory.delete({ where: { id } });
+    await recordAuditLog({
+      action: "DELETE_PHARMACY_CATEGORY",
+      entityType: "MedicineCategory",
+      entityId: id,
+      summary: `Deleted pharmacy category ${cat.name}.`,
+    });
+    return;
+  }
+
+  const store = getOperationsStore();
+  const cat = store.medicineCategories.get(id);
+  if (!cat) throw new NotFoundError("Medicine category not found.");
+  const hasMeds = Array.from(store.medicines.values()).some(
+    (m) => m.categorySlug === cat.slug
+  );
+  if (hasMeds) {
+    throw new PolicyError(
+      `Cannot delete "${cat.name}" because medicines belong to it.`
+    );
+  }
+  store.medicineCategories.delete(id);
+  await recordAuditLog({
+    action: "DELETE_PHARMACY_CATEGORY",
+    entityType: "MedicineCategory",
+    entityId: id,
+    summary: `Deleted pharmacy category ${cat.name}.`,
+  });
 }
 
 export async function listAdminMedicines(): Promise<PublicMedicine[]> {
@@ -856,6 +1030,51 @@ export async function upsertMedicine(input: {
   return created;
 }
 
+export async function deleteMedicine(id: string): Promise<void> {
+  if (isDatabaseConfigured()) {
+    const med = await prisma.medicine.findUnique({
+      where: { id },
+      include: { _count: { select: { orderItems: true } } },
+    });
+    if (!med) throw new NotFoundError("Medicine not found.");
+    if (med._count.orderItems > 0) {
+      throw new PolicyError(
+        `Cannot delete "${med.name}" because historical pharmacy orders reference it. Deactivate it instead.`
+      );
+    }
+    await prisma.medicine.delete({ where: { id } });
+    await recordAuditLog({
+      action: "DELETE_MEDICINE",
+      entityType: "Medicine",
+      entityId: id,
+      summary: `Deleted medicine ${med.name} (SKU ${med.sku}).`,
+    });
+    return;
+  }
+
+  const store = getOperationsStore();
+  const med = store.medicines.get(id);
+  if (!med) throw new NotFoundError("Medicine not found.");
+  const hasOrders = Array.from(store.orders.values()).some((o) =>
+    o.items.some((item) => item.medicineId === id)
+  );
+  if (hasOrders) {
+    throw new PolicyError(
+      `Cannot delete "${med.name}" because historical pharmacy orders reference it. Deactivate it instead.`
+    );
+  }
+  store.medicines.delete(id);
+  for (const [bId, b] of store.batches.entries()) {
+    if (b.medicineId === id) store.batches.delete(bId);
+  }
+  await recordAuditLog({
+    action: "DELETE_MEDICINE",
+    entityType: "Medicine",
+    entityId: id,
+    summary: `Deleted medicine ${med.name} (SKU ${med.sku}).`,
+  });
+}
+
 // ============================================================================
 // PATIENTS, CUSTOMERS, STAFF & SETTINGS
 // ============================================================================
@@ -931,6 +1150,130 @@ export async function getPatientsAndCustomersDirectory() {
   }
 
   return Array.from(patientMap.values());
+}
+
+export async function updatePatientRecord(input: {
+  originalPhone: string;
+  fullName: string;
+  phone: string;
+  email?: string;
+}): Promise<void> {
+  const emailVal = input.email?.trim() || null;
+
+  if (isDatabaseConfigured()) {
+    await prisma.$transaction(async (tx) => {
+      if (input.originalPhone !== input.phone) {
+        const collision = await tx.patient.findUnique({
+          where: { phone: input.phone },
+        });
+        if (collision) {
+          throw new ConflictError(
+            `Another patient record already uses phone ${input.phone}.`
+          );
+        }
+      }
+
+      await tx.patient.updateMany({
+        where: { phone: input.originalPhone },
+        data: { fullName: input.fullName, phone: input.phone, email: emailVal },
+      });
+      await tx.appointment.updateMany({
+        where: { patientPhone: input.originalPhone },
+        data: { patientName: input.fullName, patientPhone: input.phone, patientEmail: emailVal },
+      });
+      await tx.diagnosticBooking.updateMany({
+        where: { patientPhone: input.originalPhone },
+        data: { patientName: input.fullName, patientPhone: input.phone, patientEmail: emailVal },
+      });
+      await tx.order.updateMany({
+        where: { customerPhone: input.originalPhone },
+        data: { customerName: input.fullName, customerPhone: input.phone, customerEmail: emailVal },
+      });
+    });
+
+    await recordAuditLog({
+      action: "UPDATE_PATIENT",
+      entityType: "Patient",
+      entityId: input.phone,
+      summary: `Updated patient/customer directory entry ${input.fullName} (${input.phone}).`,
+    });
+    return;
+  }
+
+  const store = getOperationsStore();
+  for (const [id, apt] of store.appointments.entries()) {
+    if (apt.patientPhone === input.originalPhone) {
+      store.appointments.set(id, {
+        ...apt,
+        patientName: input.fullName,
+        patientPhone: input.phone,
+        patientEmail: emailVal ?? undefined,
+      });
+    }
+  }
+  for (const [id, diag] of store.diagnosticBookings.entries()) {
+    if (diag.patientPhone === input.originalPhone) {
+      store.diagnosticBookings.set(id, {
+        ...diag,
+        patientName: input.fullName,
+        patientPhone: input.phone,
+        patientEmail: emailVal ?? undefined,
+      });
+    }
+  }
+  for (const [id, ord] of store.orders.entries()) {
+    if (ord.customerPhone === input.originalPhone) {
+      store.orders.set(id, {
+        ...ord,
+        customerName: input.fullName,
+        customerPhone: input.phone,
+        customerEmail: emailVal ?? undefined,
+      });
+    }
+  }
+  await recordAuditLog({
+    action: "UPDATE_PATIENT",
+    entityType: "Patient",
+    entityId: input.phone,
+    summary: `Updated patient/customer directory entry ${input.fullName} (${input.phone}).`,
+  });
+}
+
+export async function deletePatientRecord(phone: string): Promise<void> {
+  if (isDatabaseConfigured()) {
+    const [aptCount, diagCount, orderCount] = await Promise.all([
+      prisma.appointment.count({ where: { patientPhone: phone } }),
+      prisma.diagnosticBooking.count({ where: { patientPhone: phone } }),
+      prisma.order.count({ where: { customerPhone: phone } }),
+    ]);
+    if (aptCount > 0 || diagCount > 0 || orderCount > 0) {
+      throw new PolicyError(
+        `Cannot delete patient ${phone} while appointments (${aptCount}), diagnostic bookings (${diagCount}), or orders (${orderCount}) reference this number. Delete or archive those bookings first.`
+      );
+    }
+    const deleted = await prisma.patient.deleteMany({ where: { phone } });
+    if (deleted.count === 0) {
+      throw new NotFoundError("Patient record not found.");
+    }
+    await recordAuditLog({
+      action: "DELETE_PATIENT",
+      entityType: "Patient",
+      entityId: phone,
+      summary: `Deleted unreferenced patient profile (${phone}).`,
+    });
+    return;
+  }
+
+  const store = getOperationsStore();
+  const hasLinks =
+    Array.from(store.appointments.values()).some((a) => a.patientPhone === phone) ||
+    Array.from(store.diagnosticBookings.values()).some((d) => d.patientPhone === phone) ||
+    Array.from(store.orders.values()).some((o) => o.customerPhone === phone);
+  if (hasLinks) {
+    throw new PolicyError(
+      `Cannot delete patient ${phone} while appointments, diagnostics, or orders reference this number.`
+    );
+  }
 }
 
 export async function listStaffMembers(): Promise<StaffMemberRecord[]> {
@@ -1034,12 +1377,19 @@ export async function createStaffMember(input: {
 
 export async function updateStaffMember(
   id: string,
-  updates: { role?: StaffRoleType; isActive?: boolean }
+  updates: {
+    fullName?: string;
+    phone?: string;
+    role?: StaffRoleType;
+    isActive?: boolean;
+  }
 ): Promise<StaffMemberRecord> {
   if (isDatabaseConfigured()) {
     const updated = await prisma.user.update({
       where: { id },
       data: {
+        ...(updates.fullName ? { name: updates.fullName } : {}),
+        ...(updates.phone !== undefined ? { phone: updates.phone } : {}),
         ...(updates.role ? { role: updates.role } : {}),
         ...(typeof updates.isActive === "boolean"
           ? { isActive: updates.isActive }
@@ -1069,6 +1419,8 @@ export async function updateStaffMember(
 
   const updated: StaffMemberRecord = {
     ...existing,
+    fullName: updates.fullName ?? existing.fullName,
+    phone: updates.phone ?? existing.phone,
     role: updates.role ?? existing.role,
     isActive: updates.isActive ?? existing.isActive,
   };
@@ -1080,6 +1432,59 @@ export async function updateStaffMember(
     summary: `Updated ${updated.fullName} (role=${updated.role}, active=${updated.isActive}).`,
   });
   return updated;
+}
+
+export async function deleteStaffMember(
+  id: string,
+  actingUserId?: string
+): Promise<void> {
+  if (actingUserId && actingUserId === id) {
+    throw new PolicyError("You cannot delete your own active administrator account.");
+  }
+
+  if (isDatabaseConfigured()) {
+    const user = await prisma.user.findUnique({ where: { id } });
+    if (!user) throw new NotFoundError("Staff account not found.");
+    if (user.role === "ADMIN") {
+      const otherAdmins = await prisma.user.count({
+        where: { role: "ADMIN", isActive: true, id: { not: id } },
+      });
+      if (otherAdmins === 0) {
+        throw new PolicyError(
+          "Cannot delete the last active administrator account."
+        );
+      }
+    }
+    await prisma.user.delete({ where: { id } });
+    await recordAuditLog({
+      action: "DELETE_STAFF",
+      entityType: "StaffMember",
+      entityId: id,
+      summary: `Deleted staff account ${user.name} (${user.email}).`,
+    });
+    return;
+  }
+
+  const store = getOperationsStore();
+  const existing = store.staffMembers.get(id);
+  if (!existing) throw new NotFoundError("Staff account not found.");
+  if (existing.role === "ADMIN") {
+    const otherAdmins = Array.from(store.staffMembers.values()).filter(
+      (s) => s.role === "ADMIN" && s.isActive && s.id !== id
+    );
+    if (otherAdmins.length === 0) {
+      throw new PolicyError(
+        "Cannot delete the last active administrator account."
+      );
+    }
+  }
+  store.staffMembers.delete(id);
+  await recordAuditLog({
+    action: "DELETE_STAFF",
+    entityType: "StaffMember",
+    entityId: id,
+    summary: `Deleted staff account ${existing.fullName}.`,
+  });
 }
 
 export async function getClinicSettingsAdmin(): Promise<ClinicPublicSettings> {

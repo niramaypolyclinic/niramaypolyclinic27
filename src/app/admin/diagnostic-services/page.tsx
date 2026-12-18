@@ -1,12 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDeleteDialog } from "@/components/admin/admin-delete-dialog";
 import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,6 +29,20 @@ import type { PublicDiagnosticService } from "@/types/public";
 export default function AdminDiagnosticServicesPage() {
   const [services, setServices] = useState<PublicDiagnosticService[]>([]);
   const [selected, setSelected] = useState<PublicDiagnosticService | null>(null);
+  const [editing, setEditing] = useState<PublicDiagnosticService | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    category: "BLOOD_TEST" as "X_RAY" | "BLOOD_TEST",
+    price: "450",
+    discountedPrice: "",
+    shortDescription: "",
+    preparationInstructions: "",
+    reportTurnaround: "",
+    operatingHours: "",
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingTarget, setDeletingTarget] = useState<PublicDiagnosticService | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [form, setForm] = useState({
     name: "",
     category: "BLOOD_TEST" as "X_RAY" | "BLOOD_TEST",
@@ -206,9 +228,39 @@ export default function AdminDiagnosticServicesPage() {
                 <Button
                   size="sm"
                   variant="outline"
+                  onClick={() => {
+                    setEditing(srv);
+                    setEditForm({
+                      name: srv.name,
+                      category: srv.category,
+                      price: String(srv.price),
+                      discountedPrice: srv.discountedPrice ? String(srv.discountedPrice) : "",
+                      shortDescription: srv.shortDescription,
+                      preparationInstructions: srv.preparationInstructions,
+                      reportTurnaround: srv.reportTurnaround,
+                      operatingHours: srv.operatingHours,
+                    });
+                  }}
+                >
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={() => toggleActive(srv)}
                 >
                   {srv.isActive ? "Deactivate" : "Activate"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => setDeletingTarget(srv)}
+                  aria-label={`Delete ${srv.name}`}
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  Delete
                 </Button>
               </div>
             </CardContent>
@@ -251,6 +303,161 @@ export default function AdminDiagnosticServicesPage() {
               ]
             : []
         }
+      />
+
+      <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-clinic-navy">
+              Edit Diagnostic Service
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editing) return;
+              setSavingEdit(true);
+              const res = await fetch("/api/admin/diagnostic-services", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  id: editing.id,
+                  name: editForm.name,
+                  category: editForm.category,
+                  price: Number(editForm.price),
+                  discountedPrice: editForm.discountedPrice
+                    ? Number(editForm.discountedPrice)
+                    : undefined,
+                  shortDescription: editForm.shortDescription,
+                  description: editForm.shortDescription,
+                  preparationInstructions: editForm.preparationInstructions,
+                  reportTurnaround: editForm.reportTurnaround,
+                  operatingHours: editForm.operatingHours,
+                  isActive: editing.isActive,
+                }),
+              });
+              const data = await res.json();
+              setSavingEdit(false);
+              if (!res.ok) {
+                toast.error(data.error || "Unable to update service.");
+                return;
+              }
+              toast.success(`Updated "${data.service.name}".`);
+              setEditing(null);
+              await refresh();
+            }}
+            className="grid gap-3.5 sm:grid-cols-2"
+          >
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Service Name</Label>
+              <Input
+                required
+                value={editForm.name}
+                onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Category</Label>
+              <Select
+                value={editForm.category}
+                onValueChange={(v) =>
+                  setEditForm((p) => ({ ...p, category: v as "X_RAY" | "BLOOD_TEST" }))
+                }
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="BLOOD_TEST">Blood Test</SelectItem>
+                  <SelectItem value="X_RAY">Digital X-Ray / USG / ECG</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Standard Price (₹)</Label>
+              <Input
+                type="number"
+                required
+                value={editForm.price}
+                onChange={(e) => setEditForm((p) => ({ ...p, price: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Discounted Price (₹, optional)</Label>
+              <Input
+                type="number"
+                value={editForm.discountedPrice}
+                onChange={(e) => setEditForm((p) => ({ ...p, discountedPrice: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Report Turnaround</Label>
+              <Input
+                required
+                value={editForm.reportTurnaround}
+                onChange={(e) => setEditForm((p) => ({ ...p, reportTurnaround: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Operating Hours</Label>
+              <Input
+                required
+                value={editForm.operatingHours}
+                onChange={(e) => setEditForm((p) => ({ ...p, operatingHours: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Summary</Label>
+              <Input
+                required
+                value={editForm.shortDescription}
+                onChange={(e) => setEditForm((p) => ({ ...p, shortDescription: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Preparation Instructions</Label>
+              <Input
+                required
+                value={editForm.preparationInstructions}
+                onChange={(e) =>
+                  setEditForm((p) => ({ ...p, preparationInstructions: e.target.value }))
+                }
+              />
+            </div>
+            <DialogFooter className="sm:col-span-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingEdit}>
+                {savingEdit ? "Saving..." : "Save Service"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AdminDeleteDialog
+        open={Boolean(deletingTarget)}
+        onOpenChange={(open) => !open && setDeletingTarget(null)}
+        title="Delete Diagnostic Service"
+        itemName={deletingTarget?.name}
+        description="Unreferenced diagnostic test offerings will be permanently removed."
+        deleting={deleting}
+        onConfirm={async () => {
+          if (!deletingTarget) return;
+          setDeleting(true);
+          const res = await fetch(
+            `/api/admin/diagnostic-services?id=${encodeURIComponent(deletingTarget.id)}`,
+            { method: "DELETE" }
+          );
+          const data = await res.json();
+          setDeleting(false);
+          if (!res.ok) {
+            toast.error(data.error || "Unable to delete diagnostic service.");
+            return;
+          }
+          toast.success(`Deleted "${deletingTarget.name}".`);
+          setDeletingTarget(null);
+          await refresh();
+        }}
       />
     </div>
   );

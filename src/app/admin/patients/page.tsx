@@ -1,10 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Eye } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { AdminDeleteDialog } from "@/components/admin/admin-delete-dialog";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -13,7 +24,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 
 interface PatientDirectoryEntry {
   phone: string;
@@ -30,6 +40,17 @@ export default function AdminPatientsPage() {
   const [directory, setDirectory] = useState<PatientDirectoryEntry[]>([]);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<PatientDirectoryEntry | null>(null);
+  const [editing, setEditing] = useState<PatientDirectoryEntry | null>(null);
+  const [editForm, setEditForm] = useState({ fullName: "", phone: "", email: "" });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [deletingTarget, setDeletingTarget] = useState<PatientDirectoryEntry | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const refresh = useCallback(async () => {
+    const res = await fetch("/api/admin/patients", { cache: "no-store" });
+    const data = await res.json();
+    setDirectory(data.directory ?? []);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,7 +108,7 @@ export default function AdminPatientsPage() {
                   <TableHead className="hidden sm:table-cell">Diagnostics</TableHead>
                   <TableHead className="hidden sm:table-cell">COD Orders</TableHead>
                   <TableHead>Order Spend</TableHead>
-                  <TableHead className="text-right">Details</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -111,14 +132,41 @@ export default function AdminPatientsPage() {
                       ₹{entry.totalOrderValue.toLocaleString("en-IN")}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setSelected(entry)}
-                      >
-                        <Eye className="mr-1.5 h-3.5 w-3.5" />
-                        Details
-                      </Button>
+                      <div className="flex justify-end gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setSelected(entry)}
+                        >
+                          <Eye className="mr-1.5 h-3.5 w-3.5" />
+                          Details
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditing(entry);
+                            setEditForm({
+                              fullName: entry.name,
+                              phone: entry.phone,
+                              email: entry.email ?? "",
+                            });
+                          }}
+                        >
+                          <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setDeletingTarget(entry)}
+                          aria-label={`Delete ${entry.name}`}
+                        >
+                          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                          Delete
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -171,6 +219,108 @@ export default function AdminPatientsPage() {
               ]
             : []
         }
+      />
+
+      <Dialog open={Boolean(editing)} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent className="sm:max-w-md rounded-2xl bg-white">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-clinic-navy">
+              Edit Patient / Customer
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editing) return;
+              setSavingEdit(true);
+              const res = await fetch("/api/admin/patients", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  originalPhone: editing.phone,
+                  fullName: editForm.fullName,
+                  phone: editForm.phone,
+                  email: editForm.email,
+                }),
+              });
+              const data = await res.json();
+              setSavingEdit(false);
+              if (!res.ok) {
+                toast.error(data.error || "Unable to update patient.");
+                return;
+              }
+              toast.success(`Updated ${editForm.fullName}.`);
+              setEditing(null);
+              if (data.directory) {
+                setDirectory(data.directory);
+              } else {
+                await refresh();
+              }
+            }}
+            className="space-y-3.5"
+          >
+            <div className="space-y-1.5">
+              <Label>Full Name</Label>
+              <Input
+                required
+                value={editForm.fullName}
+                onChange={(e) => setEditForm((p) => ({ ...p, fullName: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>10-Digit Mobile</Label>
+              <Input
+                required
+                value={editForm.phone}
+                onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Email (optional)</Label>
+              <Input
+                type="email"
+                value={editForm.email}
+                onChange={(e) => setEditForm((p) => ({ ...p, email: e.target.value }))}
+              />
+            </div>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingEdit}>
+                {savingEdit ? "Saving..." : "Save Changes"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AdminDeleteDialog
+        open={Boolean(deletingTarget)}
+        onOpenChange={(open) => !open && setDeletingTarget(null)}
+        title="Delete Patient Profile"
+        itemName={
+          deletingTarget ? `${deletingTarget.name} (${deletingTarget.phone})` : undefined
+        }
+        description="Unreferenced patient profiles with no linked bookings or orders will be deleted."
+        deleting={deleting}
+        onConfirm={async () => {
+          if (!deletingTarget) return;
+          setDeleting(true);
+          const res = await fetch(
+            `/api/admin/patients?phone=${encodeURIComponent(deletingTarget.phone)}`,
+            { method: "DELETE" }
+          );
+          const data = await res.json();
+          setDeleting(false);
+          if (!res.ok) {
+            toast.error(data.error || "Unable to delete patient.");
+            return;
+          }
+          toast.success(`Deleted ${deletingTarget.name}.`);
+          setDeletingTarget(null);
+          await refresh();
+        }}
       />
     </div>
   );
