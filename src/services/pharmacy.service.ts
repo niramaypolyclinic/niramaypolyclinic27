@@ -20,6 +20,7 @@ import type {
 } from "@/types/operations";
 
 export interface CreateCodOrderInput {
+  userId?: string;
   customerName: string;
   customerPhone: string;
   customerEmail?: string;
@@ -35,6 +36,7 @@ export interface CreateCodOrderInput {
 function mapPrismaOrder(row: {
   id: string;
   orderNumber: string;
+  userId: string | null;
   customerName: string;
   customerPhone: string;
   customerEmail: string | null;
@@ -71,6 +73,7 @@ function mapPrismaOrder(row: {
   return {
     id: row.id,
     orderNumber: row.orderNumber,
+    userId: row.userId ?? undefined,
     customerName: row.customerName,
     customerPhone: row.customerPhone,
     customerEmail: row.customerEmail ?? undefined,
@@ -278,12 +281,29 @@ export async function createCodOrder(
       const itemsSubtotal = itemDrafts.reduce((sum, i) => sum + i.lineTotal, 0);
       const deliveryCharge = itemsSubtotal >= freeThreshold ? 0 : deliveryFee;
 
+      let resolvedUserId = input.userId ?? null;
+      if (!resolvedUserId) {
+        const matchedUser = await tx.user.findFirst({
+          where: {
+            OR: [
+              { phone: input.customerPhone },
+              ...(input.customerEmail
+                ? [{ email: input.customerEmail.toLowerCase() }]
+                : []),
+            ],
+          },
+          select: { id: true },
+        });
+        resolvedUserId = matchedUser?.id ?? null;
+      }
+
       const created = await tx.order.create({
         data: {
           orderNumber,
+          userId: resolvedUserId,
           customerName: input.customerName,
           customerPhone: input.customerPhone,
-          customerEmail: input.customerEmail || null,
+          customerEmail: input.customerEmail?.toLowerCase() || null,
           deliveryAddress: input.deliveryAddress,
           pincode: input.pincode,
           landmark: input.landmark || null,
@@ -421,6 +441,7 @@ export async function createCodOrder(
   const order: PharmacyOrderRecord = {
     id: orderId,
     orderNumber,
+    userId: input.userId,
     customerName: input.customerName,
     customerPhone: input.customerPhone,
     customerEmail: input.customerEmail || undefined,
@@ -791,22 +812,37 @@ export async function markOrderCodPaid(
 
 export async function listPharmacyOrders(filters?: {
   status?: OrderStatus;
+  userId?: string;
   phone?: string;
+  email?: string;
   query?: string;
 }): Promise<PharmacyOrderRecord[]> {
   if (isDatabaseConfigured()) {
     const q = filters?.query?.trim();
+    const ownershipConditions: Prisma.OrderWhereInput[] = [];
+    if (filters?.userId) ownershipConditions.push({ userId: filters.userId });
+    if (filters?.phone) ownershipConditions.push({ customerPhone: filters.phone });
+    if (filters?.email) {
+      ownershipConditions.push({
+        customerEmail: { equals: filters.email, mode: "insensitive" },
+      });
+    }
+
     const rows = await prisma.order.findMany({
       where: {
         ...(filters?.status ? { orderStatus: filters.status } : {}),
-        ...(filters?.phone ? { customerPhone: filters.phone } : {}),
+        ...(ownershipConditions.length > 0 ? { OR: ownershipConditions } : {}),
         ...(q
           ? {
-              OR: [
-                { orderNumber: { contains: q, mode: "insensitive" } },
-                { customerName: { contains: q, mode: "insensitive" } },
-                { customerPhone: { contains: q, mode: "insensitive" } },
-                { pincode: { contains: q, mode: "insensitive" } },
+              AND: [
+                {
+                  OR: [
+                    { orderNumber: { contains: q, mode: "insensitive" } },
+                    { customerName: { contains: q, mode: "insensitive" } },
+                    { customerPhone: { contains: q, mode: "insensitive" } },
+                    { pincode: { contains: q, mode: "insensitive" } },
+                  ],
+                },
               ],
             }
           : {}),
@@ -823,7 +859,20 @@ export async function listPharmacyOrders(filters?: {
   return Array.from(store.orders.values())
     .filter((order) => {
       if (filters?.status && order.orderStatus !== filters.status) return false;
-      if (filters?.phone && order.customerPhone !== filters.phone) return false;
+      const hasOwnershipFilter = Boolean(
+        filters?.userId || filters?.phone || filters?.email
+      );
+      if (hasOwnershipFilter) {
+        const matchesUser = Boolean(filters?.userId && order.userId === filters.userId);
+        const matchesPhone = Boolean(
+          filters?.phone && order.customerPhone === filters.phone
+        );
+        const matchesEmail = Boolean(
+          filters?.email &&
+            order.customerEmail?.toLowerCase() === filters.email.toLowerCase()
+        );
+        if (!matchesUser && !matchesPhone && !matchesEmail) return false;
+      }
       if (q) {
         const text = `${order.orderNumber} ${order.customerName} ${order.customerPhone} ${order.pincode}`.toLowerCase();
         if (!text.includes(q)) return false;
@@ -831,6 +880,55 @@ export async function listPharmacyOrders(filters?: {
       return true;
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function claimPharmacyOrder(input: {
+  orderNumber: string;
+  phone: string;
+  userId: string;
+}): Promise<PharmacyOrderRecord> {
+  const normalizedOrderNo = input.orderNumber.trim().toUpperCase();
+  const normalizedPhone = input.phone.trim();
+
+  if (isDatabaseConfigured()) {
+    const existing = await prisma.order.findFirst({
+      where: {
+        orderNumber: { equals: normalizedOrderNo, mode: "insensitive" },
+        customerPhone: normalizedPhone,
+      },
+      include: { items: { include: { medicine: { select: { slug: true } } } } },
+    });
+    if (!existing) {
+      throw new NotFoundError(
+        `No order found matching ${normalizedOrderNo} and mobile ${normalizedPhone}.`
+      );
+    }
+    const updated = await prisma.order.update({
+      where: { id: existing.id },
+      data: { userId: input.userId },
+      include: { items: { include: { medicine: { select: { slug: true } } } } },
+    });
+    return mapPrismaOrder(updated);
+  }
+
+  const store = getOperationsStore();
+  const existing = Array.from(store.orders.values()).find(
+    (o) =>
+      o.orderNumber.toUpperCase() === normalizedOrderNo &&
+      o.customerPhone === normalizedPhone
+  );
+  if (!existing) {
+    throw new NotFoundError(
+      `No order found matching ${normalizedOrderNo} and mobile ${normalizedPhone}.`
+    );
+  }
+  const updated: PharmacyOrderRecord = {
+    ...existing,
+    userId: input.userId,
+    updatedAt: new Date().toISOString(),
+  };
+  store.orders.set(updated.id, updated);
+  return updated;
 }
 
 export async function editOrderDetails(

@@ -1,6 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-response";
+import { auth } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { createCodOrder, listPharmacyOrders } from "@/services/pharmacy.service";
@@ -12,14 +13,14 @@ export async function GET(request: Request) {
     const session = await requireRole(["ADMIN", "STAFF", "PATIENT"]);
     const { searchParams } = new URL(request.url);
     const status = (searchParams.get("status") as OrderStatus) || undefined;
-    const phone =
-      session?.user.role === "PATIENT" && session.user.phone
-        ? session.user.phone
-        : searchParams.get("phone") ?? undefined;
-
+    const isPatient = session?.user.role === "PATIENT";
     const orders = await listPharmacyOrders({
       status,
-      phone,
+      userId: isPatient ? session.user.id : undefined,
+      phone: isPatient
+        ? session.user.phone ?? undefined
+        : searchParams.get("phone") ?? undefined,
+      email: isPatient ? session.user.email ?? undefined : undefined,
       query: searchParams.get("query") ?? undefined,
     });
     return NextResponse.json({ orders });
@@ -42,9 +43,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const session = await auth().catch(() => null);
     const body = await request.json();
     const parsed = createCodOrderSchema.parse(body);
-    const order = await createCodOrder(parsed);
+    const order = await createCodOrder({
+      ...parsed,
+      userId: session?.user?.id,
+    });
     revalidateTag("clinic-catalog", { expire: 0 });
     return NextResponse.json({ order }, { status: 201 });
   } catch (error) {

@@ -104,6 +104,29 @@ export async function POST(request: Request) {
         },
       });
 
+      // Automatically link any prior guest orders or clinic bookings placed with the same mobile/email
+      await tx.order.updateMany({
+        where: {
+          userId: null,
+          OR: [{ customerPhone: parsed.phone }, { customerEmail: normalizedEmail }],
+        },
+        data: { userId: user.id },
+      });
+
+      await tx.appointment.updateMany({
+        where: {
+          OR: [{ patientPhone: parsed.phone }, { patientEmail: normalizedEmail }],
+        },
+        data: { patientId: patient.id },
+      });
+
+      await tx.diagnosticBooking.updateMany({
+        where: {
+          OR: [{ patientPhone: parsed.phone }, { patientEmail: normalizedEmail }],
+        },
+        data: { patientId: patient.id },
+      });
+
       return { user, patient };
     });
 

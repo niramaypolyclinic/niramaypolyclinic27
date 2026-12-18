@@ -158,6 +158,7 @@ export interface OrderItemSnapshot {
 export interface PharmacyOrderRecord {
   id: string;
   orderNumber: string;
+  userId?: string;
   customerName: string;
   customerPhone: string;
   customerEmail?: string;

@@ -158,6 +158,7 @@ export async function getDiagnosticSlots(
 
 export async function bookDiagnosticService(
   input: {
+    patientId?: string;
     serviceSlug: string;
     bookingDate: string;
     slotTime: string;
@@ -229,7 +230,7 @@ export async function bookDiagnosticService(
         data: {
           bookingCode,
           serviceId: service.id,
-          patientId: patient.id,
+          patientId: input.patientId ?? patient.id,
           category: service.category,
           priceSnapshot: service.discountedPrice ?? service.price,
           bookingDate: input.bookingDate,
@@ -343,24 +344,39 @@ export async function listDiagnosticBookings(filters?: {
   category?: DiagnosticCategoryType;
   serviceSlug?: string;
   query?: string;
+  patientId?: string;
   phone?: string;
+  email?: string;
 }): Promise<DiagnosticBookingRecord[]> {
   if (isDatabaseConfigured()) {
     const q = filters?.query?.trim();
+    const ownershipConditions = [];
+    if (filters?.patientId) ownershipConditions.push({ patientId: filters.patientId });
+    if (filters?.phone) ownershipConditions.push({ patientPhone: filters.phone });
+    if (filters?.email) {
+      ownershipConditions.push({
+        patientEmail: { equals: filters.email, mode: "insensitive" as const },
+      });
+    }
+
     const rows = await prisma.diagnosticBooking.findMany({
       where: {
         ...(filters?.category ? { category: filters.category } : {}),
         ...(filters?.serviceSlug
           ? { service: { slug: filters.serviceSlug } }
           : {}),
-        ...(filters?.phone ? { patientPhone: filters.phone } : {}),
+        ...(ownershipConditions.length > 0 ? { OR: ownershipConditions } : {}),
         ...(q
           ? {
-              OR: [
-                { bookingCode: { contains: q, mode: "insensitive" } },
-                { patientName: { contains: q, mode: "insensitive" } },
-                { patientPhone: { contains: q, mode: "insensitive" } },
-                { service: { name: { contains: q, mode: "insensitive" } } },
+              AND: [
+                {
+                  OR: [
+                    { bookingCode: { contains: q, mode: "insensitive" } },
+                    { patientName: { contains: q, mode: "insensitive" } },
+                    { patientPhone: { contains: q, mode: "insensitive" } },
+                    { service: { name: { contains: q, mode: "insensitive" } } },
+                  ],
+                },
               ],
             }
           : {}),
@@ -402,7 +418,16 @@ export async function listDiagnosticBookings(filters?: {
       if (filters?.serviceSlug && booking.serviceSlug !== filters.serviceSlug) {
         return false;
       }
-      if (filters?.phone && booking.patientPhone !== filters.phone) return false;
+      if (filters?.phone || filters?.email) {
+        const matchesPhone = Boolean(
+          filters?.phone && booking.patientPhone === filters.phone
+        );
+        const matchesEmail = Boolean(
+          filters?.email &&
+            booking.patientEmail?.toLowerCase() === filters.email.toLowerCase()
+        );
+        if (!matchesPhone && !matchesEmail) return false;
+      }
       if (q) {
         const text = `${booking.bookingCode} ${booking.patientName} ${booking.patientPhone} ${booking.serviceName}`.toLowerCase();
         if (!text.includes(q)) return false;

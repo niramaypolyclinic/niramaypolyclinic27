@@ -391,6 +391,7 @@ export async function getAvailableSlots(
 }
 
 export interface BookAppointmentInput {
+  patientId?: string;
   doctorSlug: string;
   appointmentDate: string;
   slotTime: string;
@@ -477,7 +478,7 @@ export async function bookAppointment(
             bookingCode,
             doctorId: doctor.id,
             departmentId: doctor.departmentId,
-            patientId: patient.id,
+            patientId: input.patientId ?? patient.id,
             appointmentDate: input.appointmentDate,
             slotTime: input.slotTime,
             slotLabel: matchingSlot.label,
@@ -852,11 +853,22 @@ export async function listAppointments(filters?: {
   doctorSlug?: string;
   departmentSlug?: string;
   date?: string;
+  patientId?: string;
   phone?: string;
+  email?: string;
   query?: string;
 }): Promise<AppointmentRecord[]> {
   if (isDatabaseConfigured()) {
     const q = filters?.query?.trim();
+    const ownershipConditions: Prisma.AppointmentWhereInput[] = [];
+    if (filters?.patientId) ownershipConditions.push({ patientId: filters.patientId });
+    if (filters?.phone) ownershipConditions.push({ patientPhone: filters.phone });
+    if (filters?.email) {
+      ownershipConditions.push({
+        patientEmail: { equals: filters.email, mode: "insensitive" },
+      });
+    }
+
     const rows = await prisma.appointment.findMany({
       where: {
         ...(filters?.doctorSlug ? { doctor: { slug: filters.doctorSlug } } : {}),
@@ -864,14 +876,18 @@ export async function listAppointments(filters?: {
           ? { department: { slug: filters.departmentSlug } }
           : {}),
         ...(filters?.date ? { appointmentDate: filters.date } : {}),
-        ...(filters?.phone ? { patientPhone: filters.phone } : {}),
+        ...(ownershipConditions.length > 0 ? { OR: ownershipConditions } : {}),
         ...(q
           ? {
-              OR: [
-                { bookingCode: { contains: q, mode: "insensitive" } },
-                { patientName: { contains: q, mode: "insensitive" } },
-                { patientPhone: { contains: q, mode: "insensitive" } },
-                { doctor: { fullName: { contains: q, mode: "insensitive" } } },
+              AND: [
+                {
+                  OR: [
+                    { bookingCode: { contains: q, mode: "insensitive" } },
+                    { patientName: { contains: q, mode: "insensitive" } },
+                    { patientPhone: { contains: q, mode: "insensitive" } },
+                    { doctor: { fullName: { contains: q, mode: "insensitive" } } },
+                  ],
+                },
               ],
             }
           : {}),
@@ -899,8 +915,15 @@ export async function listAppointments(filters?: {
       if (filters?.date && apt.appointmentDate !== filters.date) {
         return false;
       }
-      if (filters?.phone && apt.patientPhone !== filters.phone) {
-        return false;
+      if (filters?.phone || filters?.email) {
+        const matchesPhone = Boolean(
+          filters?.phone && apt.patientPhone === filters.phone
+        );
+        const matchesEmail = Boolean(
+          filters?.email &&
+            apt.patientEmail?.toLowerCase() === filters.email.toLowerCase()
+        );
+        if (!matchesPhone && !matchesEmail) return false;
       }
       if (q) {
         const text = `${apt.bookingCode} ${apt.patientName} ${apt.patientPhone} ${apt.doctorName} ${apt.departmentName}`.toLowerCase();

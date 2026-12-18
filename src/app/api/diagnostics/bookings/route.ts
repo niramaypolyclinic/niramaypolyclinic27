@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-response";
+import { auth } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import {
   bookDiagnosticService,
@@ -18,8 +19,9 @@ export async function GET(request: Request) {
         ? (cat as DiagnosticCategoryType)
         : undefined;
 
+    const isPatient = session?.user.role === "PATIENT";
     const phone =
-      session?.user.role === "PATIENT" && session.user.phone
+      isPatient && session.user.phone
         ? session.user.phone
         : searchParams.get("phone") ?? undefined;
 
@@ -27,7 +29,9 @@ export async function GET(request: Request) {
       category,
       serviceSlug: searchParams.get("serviceSlug") ?? undefined,
       query: searchParams.get("query") ?? undefined,
+      patientId: isPatient ? session.user.patientId ?? undefined : undefined,
       phone,
+      email: isPatient ? session.user.email ?? undefined : undefined,
     });
     return NextResponse.json({ bookings });
   } catch (error) {
@@ -37,9 +41,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const session = await auth().catch(() => null);
     const body = await request.json();
     const parsed = createDiagnosticBookingSchema.parse(body);
-    const booking = await bookDiagnosticService(parsed);
+    const booking = await bookDiagnosticService({
+      ...parsed,
+      patientId: session?.user?.patientId ?? undefined,
+    });
     return NextResponse.json({ booking }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

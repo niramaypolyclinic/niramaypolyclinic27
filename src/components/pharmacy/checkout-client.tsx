@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -46,6 +46,25 @@ export function CheckoutClient({
     null
   );
   const idempotencyKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((session) => {
+        if (cancelled || !session?.user) return;
+        setForm((prev) => ({
+          ...prev,
+          customerName: prev.customerName || session.user.name || "",
+          customerPhone: prev.customerPhone || session.user.phone || "",
+          customerEmail: prev.customerEmail || session.user.email || "",
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   if (!hydrated) {
     return (

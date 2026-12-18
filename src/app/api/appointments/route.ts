@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-response";
+import { auth } from "@/lib/auth";
 import { requireRole } from "@/lib/permissions";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
@@ -19,7 +20,8 @@ export async function GET(request: Request) {
     if (session?.user.role === "DOCTOR" && session.user.doctorSlug) {
       doctorSlug = session.user.doctorSlug;
     }
-    if (session?.user.role === "PATIENT" && session.user.phone) {
+    const isPatient = session?.user.role === "PATIENT";
+    if (isPatient && session.user.phone) {
       phone = session.user.phone;
     }
 
@@ -27,7 +29,9 @@ export async function GET(request: Request) {
       doctorSlug,
       departmentSlug: searchParams.get("departmentSlug") ?? undefined,
       date: searchParams.get("date") ?? undefined,
+      patientId: isPatient ? session.user.patientId ?? undefined : undefined,
       phone,
+      email: isPatient ? session.user.email ?? undefined : undefined,
       query: searchParams.get("query") ?? undefined,
     });
     return NextResponse.json({ appointments });
@@ -50,9 +54,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const session = await auth().catch(() => null);
     const body = await request.json();
     const parsed = createAppointmentSchema.parse(body);
-    const appointment = await bookAppointment(parsed);
+    const appointment = await bookAppointment({
+      ...parsed,
+      patientId: session?.user?.patientId ?? undefined,
+    });
     return NextResponse.json({ appointment }, { status: 201 });
   } catch (error) {
     return handleApiError(error);
