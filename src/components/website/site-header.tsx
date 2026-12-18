@@ -166,7 +166,7 @@ export function SiteHeader({ settings }: { settings: ClinicPublicSettings }) {
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-[300px] sm:w-[340px]">
+            <SheetContent side="right" className="w-[88vw] max-w-[340px] overflow-y-auto px-5 py-6">
               <SheetHeader className="border-b pb-4 text-left">
                 <SheetTitle className="flex items-center gap-2 text-clinic-navy">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, FileWarning, IndianRupee, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, FileWarning, IndianRupee, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import type { OrderStatus, PharmacyOrderRecord } from "@/types/operations";
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<PharmacyOrderRecord[]>([]);
+  const [selected, setSelected] = useState<PharmacyOrderRecord | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/pharmacy/orders", { cache: "no-store" });
@@ -182,6 +184,14 @@ export default function AdminOrdersPage() {
                 )}
 
                 <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSelected(order)}
+                  >
+                    <Eye className="mr-1.5 h-3.5 w-3.5" />
+                    Details
+                  </Button>
                   {nextStep && (
                     <Button
                       size="sm"
@@ -244,6 +254,93 @@ export default function AdminOrdersPage() {
           );
         })}
       </div>
+
+      <AdminDetailsDialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => !open && setSelected(null)}
+        title={`Order ${selected?.orderNumber ?? ""}`}
+        subtitle={`${selected?.customerName ?? ""} • ${selected?.customerPhone ?? ""}`}
+        badges={
+          selected
+            ? [
+                {
+                  label: selected.orderStatus,
+                  variant: selected.orderStatus === "CANCELLED" ? "destructive" : "default",
+                },
+                {
+                  label: `COD: ${selected.paymentStatus}`,
+                  variant: selected.paymentStatus === "PAID" ? "secondary" : "outline",
+                },
+                {
+                  label: `Rx: ${selected.prescriptionStatus}`,
+                  variant: "outline",
+                },
+              ]
+            : []
+        }
+        fields={
+          selected
+            ? [
+                { label: "Customer Name", value: selected.customerName },
+                { label: "Mobile Number", value: selected.customerPhone },
+                { label: "Email", value: selected.customerEmail || "Not provided" },
+                { label: "PIN Code", value: selected.pincode },
+                {
+                  label: "Delivery Address",
+                  value: `${selected.deliveryAddress}${selected.landmark ? ` (Landmark: ${selected.landmark})` : ""}`,
+                  fullWidth: true,
+                },
+                {
+                  label: "Items Subtotal",
+                  value: `₹${selected.itemsSubtotal.toLocaleString("en-IN")}`,
+                },
+                {
+                  label: "Delivery + Total COD",
+                  value: `₹${selected.deliveryCharge} delivery → ₹${selected.totalAmount.toLocaleString("en-IN")} Total`,
+                },
+                ...(selected.prescriptionFileName
+                  ? [
+                      {
+                        label: "Prescription File",
+                        value: `${selected.prescriptionFileName} (${selected.prescriptionStatus})`,
+                        fullWidth: true,
+                      },
+                    ]
+                  : []),
+              ]
+            : []
+        }
+        extra={
+          selected ? (
+            <div className="rounded-xl border border-border/70 bg-clinic-bg/60 p-3.5 space-y-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Ordered Items &amp; Batch Allocations
+              </div>
+              {selected.items.map((item) => (
+                <div
+                  key={item.medicineId}
+                  className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-border/40 pb-1.5 last:border-none last:pb-0"
+                >
+                  <div>
+                    <div className="font-semibold text-clinic-navy">
+                      {item.medicineNameSnapshot} × {item.quantity}
+                    </div>
+                    <div className="text-muted-foreground">
+                      SKU: {item.sku} • Batches:{" "}
+                      {item.batchAllocations
+                        .map((b) => `${b.batchNumber} (${b.quantity})`)
+                        .join(", ")}
+                    </div>
+                  </div>
+                  <span className="font-bold text-clinic-navy">
+                    ₹{item.lineTotal.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null
+        }
+      />
     </div>
   );
 }

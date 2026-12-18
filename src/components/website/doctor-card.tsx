@@ -16,6 +16,7 @@ export function DoctorCard({ doctor }: { doctor: PublicDoctor }) {
             src={doctor.imageUrl}
             alt={doctor.fullName}
             fill
+            sizes="144px"
             className="object-cover"
           />
         </div>

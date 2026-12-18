@@ -224,7 +224,7 @@ export function PortalShell({
                   <Menu className="h-5 w-5" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-72 p-0 flex flex-col">
+              <SheetContent side="left" className="w-[84vw] max-w-72 p-0 flex flex-col">
                 <SheetHeader className="border-b border-border/70 px-4 py-4 text-left">
                   <SheetTitle className="flex items-center gap-2">
                     {brandHeader}
@@ -297,7 +297,7 @@ export function PortalShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-7">{children}</main>
       </div>
     </div>
   );

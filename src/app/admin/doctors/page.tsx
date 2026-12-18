@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,7 @@ import type { PublicDepartment, PublicDoctor } from "@/types/public";
 export default function AdminDoctorsPage() {
   const [doctors, setDoctors] = useState<PublicDoctor[]>([]);
   const [departments, setDepartments] = useState<PublicDepartment[]>([]);
+  const [selected, setSelected] = useState<PublicDoctor | null>(null);
   const [form, setForm] = useState({
     fullName: "",
     qualification: "",
@@ -248,17 +250,57 @@ export default function AdminDoctorsPage() {
                   {doc.consultationFee}
                 </div>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => toggleActive(doc)}
-              >
-                {doc.isActive ? "Deactivate" : "Activate"}
-              </Button>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelected(doc)}
+                >
+                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  Details
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => toggleActive(doc)}
+                >
+                  {doc.isActive ? "Deactivate" : "Activate"}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ))}
       </div>
+
+      <AdminDetailsDialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => !open && setSelected(null)}
+        title={selected?.fullName ?? "Doctor Details"}
+        subtitle={`${selected?.specialization ?? ""} • ${selected?.departmentName ?? ""}`}
+        badges={
+          selected
+            ? [
+                { label: selected.isActive ? "Active" : "Inactive", variant: selected.isActive ? "default" : "secondary" },
+                { label: `${selected.experienceYears} yrs experience`, variant: "outline" },
+                { label: `₹${selected.consultationFee} OPD Fee`, variant: "secondary" },
+              ]
+            : []
+        }
+        fields={
+          selected
+            ? [
+                { label: "Qualification", value: selected.qualification },
+                { label: "Department", value: selected.departmentName },
+                { label: "Working Hours", value: selected.workingHoursLabel },
+                { label: "Available Days", value: selected.availableDays.join(", ") },
+                { label: "Slot Duration", value: `${selected.slotDurationMinutes} minutes` },
+                { label: "Break Time", value: selected.breakTimeLabel || "None" },
+                { label: "Languages", value: selected.languages.join(", "), fullWidth: true },
+                { label: "Biography", value: selected.biography, fullWidth: true },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

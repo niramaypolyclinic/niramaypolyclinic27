@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +24,7 @@ export default function AdminDiagnosticsPage() {
   const [bookings, setBookings] = useState<DiagnosticBookingRecord[]>([]);
   const [category, setCategory] = useState("ALL");
   const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<DiagnosticBookingRecord | null>(null);
 
   const load = useCallback(async () => {
     const params = new URLSearchParams();
@@ -78,15 +81,15 @@ export default function AdminDiagnosticsPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-3 rounded-xl border bg-white p-4">
+      <div className="flex flex-col gap-3 rounded-xl border bg-white p-4 sm:flex-row">
         <Input
           placeholder="Search patient, phone, test, or booking code..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="max-w-sm"
+          className="w-full sm:max-w-sm"
         />
         <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-48">
+          <SelectTrigger className="w-full sm:w-48">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -125,47 +128,87 @@ export default function AdminDiagnosticsPage() {
                 </div>
               </div>
 
-              {b.status !== "CANCELLED" && b.status !== "COMPLETED" && (
-                <div className="flex flex-wrap gap-2">
-                  {b.status === "PENDING" && (
-                    <Button
-                      size="sm"
-                      onClick={() => updateStatus(b.id, "CONFIRMED")}
-                    >
-                      Confirm
-                    </Button>
-                  )}
-                  {b.category === "BLOOD_TEST" &&
-                    b.status !== "SAMPLE_COLLECTED" && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelected(b)}
+                >
+                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  Details
+                </Button>
+                {b.status !== "CANCELLED" && b.status !== "COMPLETED" && (
+                  <>
+                    {b.status === "PENDING" && (
                       <Button
                         size="sm"
-                        variant="outline"
-                        onClick={() => updateStatus(b.id, "SAMPLE_COLLECTED")}
+                        onClick={() => updateStatus(b.id, "CONFIRMED")}
                       >
-                        Sample Collected
+                        Confirm
                       </Button>
                     )}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => updateStatus(b.id, "COMPLETED")}
-                  >
-                    Mark Completed
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="text-destructive border-destructive/40"
-                    onClick={() => updateStatus(b.id, "CANCELLED")}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              )}
+                    {b.category === "BLOOD_TEST" &&
+                      b.status !== "SAMPLE_COLLECTED" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => updateStatus(b.id, "SAMPLE_COLLECTED")}
+                        >
+                          Sample Collected
+                        </Button>
+                      )}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => updateStatus(b.id, "COMPLETED")}
+                    >
+                      Mark Completed
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-destructive border-destructive/40"
+                      onClick={() => updateStatus(b.id, "CANCELLED")}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                )}
+              </div>
             </CardContent>
           </Card>
         ))}
       </div>
+
+      <AdminDetailsDialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => !open && setSelected(null)}
+        title={selected?.serviceName ?? "Diagnostic Booking Details"}
+        subtitle={`Booking Code: ${selected?.bookingCode ?? ""}`}
+        badges={
+          selected
+            ? [
+                { label: selected.category === "X_RAY" ? "Imaging / X-Ray / USG" : "Blood & Pathology", variant: "outline" },
+                { label: selected.status, variant: selected.status === "CANCELLED" ? "destructive" : "default" },
+              ]
+            : []
+        }
+        fields={
+          selected
+            ? [
+                { label: "Patient Name", value: selected.patientName },
+                { label: "Mobile Number", value: selected.patientPhone },
+                { label: "Email Address", value: selected.patientEmail || "Not provided" },
+                { label: "Age / Gender", value: `${selected.patientAge} yrs • ${selected.patientGender}` },
+                { label: "Booking Date", value: selected.bookingDate },
+                { label: "IST Time Slot", value: selected.slotLabel },
+                { label: "Fee Snapshot", value: `₹${selected.priceSnapshot.toLocaleString("en-IN")}` },
+                { label: "Service Slug", value: selected.serviceSlug },
+                { label: "Preparation / Notes", value: selected.notes || "No special notes", fullWidth: true },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

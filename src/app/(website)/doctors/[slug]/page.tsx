@@ -74,6 +74,7 @@ export default async function DoctorProfilePage({
                   src={doctor.imageUrl}
                   alt={doctor.fullName}
                   fill
+                  sizes="208px"
                   className="object-cover"
                   priority
                 />

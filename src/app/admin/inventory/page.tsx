@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Plus } from "lucide-react";
+import { AlertTriangle, Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,8 @@ interface InventoryOverviewResponse {
 
 export default function AdminInventoryPage() {
   const [data, setData] = useState<InventoryOverviewResponse | null>(null);
+  const [selectedBatch, setSelectedBatch] = useState<MedicineBatchRecord | null>(null);
+  const [selectedTx, setSelectedTx] = useState<InventoryTransactionRecord | null>(null);
   const [batchForm, setBatchForm] = useState({
     medicineId: "",
     batchNumber: "",
@@ -241,7 +244,7 @@ export default function AdminInventoryPage() {
             Active Medicine Batches
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -249,7 +252,8 @@ export default function AdminInventoryPage() {
                 <TableHead>Batch</TableHead>
                 <TableHead>Expiry Date</TableHead>
                 <TableHead>Available Qty</TableHead>
-                <TableHead>Supplier</TableHead>
+                <TableHead className="hidden sm:table-cell">Supplier</TableHead>
+                <TableHead className="text-right">Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -258,10 +262,10 @@ export default function AdminInventoryPage() {
                   <TableCell className="font-medium text-clinic-navy">
                     {b.medicineName}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className="font-mono text-xs whitespace-nowrap">
                     {b.batchNumber}
                   </TableCell>
-                  <TableCell>{b.expiryDate}</TableCell>
+                  <TableCell className="whitespace-nowrap">{b.expiryDate}</TableCell>
                   <TableCell>
                     <Badge
                       variant={
@@ -271,8 +275,18 @@ export default function AdminInventoryPage() {
                       {b.availableQuantity}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  <TableCell className="hidden sm:table-cell text-xs text-muted-foreground">
                     {b.supplierName}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedBatch(b)}
+                    >
+                      <Eye className="mr-1.5 h-3.5 w-3.5" />
+                      Details
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -288,16 +302,17 @@ export default function AdminInventoryPage() {
             Inventory Movement Ledger (Recent)
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Type</TableHead>
                 <TableHead>Medicine</TableHead>
-                <TableHead>Batch</TableHead>
+                <TableHead className="hidden sm:table-cell">Batch</TableHead>
                 <TableHead>Delta</TableHead>
                 <TableHead>Balance</TableHead>
-                <TableHead>Note</TableHead>
+                <TableHead className="hidden md:table-cell">Note</TableHead>
+                <TableHead className="text-right">Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -307,8 +322,8 @@ export default function AdminInventoryPage() {
                     <Badge variant="outline">{tx.type}</Badge>
                   </TableCell>
                   <TableCell className="font-medium">{tx.medicineName}</TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {tx.batchNumber ?? "-"}
+                  <TableCell className="hidden sm:table-cell font-mono text-xs">
+                    {tx.batchNumber ?? "—"}
                   </TableCell>
                   <TableCell
                     className={
@@ -322,8 +337,18 @@ export default function AdminInventoryPage() {
                       : tx.quantityDelta}
                   </TableCell>
                   <TableCell>{tx.balanceAfter}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                     {tx.note}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedTx(tx)}
+                    >
+                      <Eye className="mr-1.5 h-3.5 w-3.5" />
+                      Details
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -331,6 +356,78 @@ export default function AdminInventoryPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <AdminDetailsDialog
+        open={Boolean(selectedBatch)}
+        onOpenChange={(open) => !open && setSelectedBatch(null)}
+        title={selectedBatch?.medicineName ?? "Batch Details"}
+        subtitle={`Batch Number: ${selectedBatch?.batchNumber ?? ""}`}
+        badges={
+          selectedBatch
+            ? [
+                {
+                  label: `${selectedBatch.availableQuantity} Units Available`,
+                  variant: selectedBatch.availableQuantity <= 20 ? "destructive" : "secondary",
+                },
+                { label: `Exp: ${selectedBatch.expiryDate}`, variant: "outline" },
+              ]
+            : []
+        }
+        fields={
+          selectedBatch
+            ? [
+                { label: "Batch Number", value: selectedBatch.batchNumber },
+                { label: "Expiry Date", value: selectedBatch.expiryDate },
+                { label: "Available Quantity", value: String(selectedBatch.availableQuantity) },
+                {
+                  label: "Cost Price",
+                  value: selectedBatch.costPrice
+                    ? `₹${selectedBatch.costPrice.toLocaleString("en-IN")}`
+                    : "Not specified",
+                },
+                { label: "Supplier", value: selectedBatch.supplierName || "Not specified", fullWidth: true },
+              ]
+            : []
+        }
+      />
+
+      <AdminDetailsDialog
+        open={Boolean(selectedTx)}
+        onOpenChange={(open) => !open && setSelectedTx(null)}
+        title={`Inventory Movement — ${selectedTx?.type ?? ""}`}
+        subtitle={selectedTx?.medicineName ?? ""}
+        badges={
+          selectedTx
+            ? [
+                { label: selectedTx.type, variant: "outline" },
+                {
+                  label:
+                    selectedTx.quantityDelta > 0
+                      ? `+${selectedTx.quantityDelta}`
+                      : String(selectedTx.quantityDelta),
+                  variant: selectedTx.quantityDelta >= 0 ? "secondary" : "destructive",
+                },
+              ]
+            : []
+        }
+        fields={
+          selectedTx
+            ? [
+                { label: "Medicine", value: selectedTx.medicineName },
+                { label: "Batch Number", value: selectedTx.batchNumber || "—" },
+                { label: "Quantity Change", value: String(selectedTx.quantityDelta) },
+                { label: "Balance After", value: String(selectedTx.balanceAfter) },
+                {
+                  label: "Timestamp",
+                  value: new Date(selectedTx.createdAt).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  }),
+                },
+                { label: "Reference / Note", value: selectedTx.note || "—", fullWidth: true },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

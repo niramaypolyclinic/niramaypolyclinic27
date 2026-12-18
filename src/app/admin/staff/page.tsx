@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +33,8 @@ import type {
 export default function AdminStaffPage() {
   const [staff, setStaff] = useState<StaffMemberRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [selectedStaff, setSelectedStaff] = useState<StaffMemberRecord | null>(null);
+  const [selectedAudit, setSelectedAudit] = useState<AuditLogRecord | null>(null);
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -185,15 +188,15 @@ export default function AdminStaffPage() {
             Staff Directory & Role Controls
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Email & Phone</TableHead>
+                <TableHead className="hidden md:table-cell">Email &amp; Phone</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead />
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -202,7 +205,7 @@ export default function AdminStaffPage() {
                   <TableCell className="font-semibold text-clinic-navy">
                     {m.fullName}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                     {m.email} • {m.phone}
                   </TableCell>
                   <TableCell>
@@ -212,7 +215,7 @@ export default function AdminStaffPage() {
                         updateMember(m.id, { role: v })
                       }
                     >
-                      <SelectTrigger className="w-36">
+                      <SelectTrigger className="w-28 sm:w-36">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -227,16 +230,26 @@ export default function AdminStaffPage() {
                       {m.isActive ? "Active" : "Disabled"}
                     </Badge>
                   </TableCell>
-                  <TableCell>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        updateMember(m.id, { isActive: !m.isActive })
-                      }
-                    >
-                      {m.isActive ? "Disable" : "Enable"}
-                    </Button>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSelectedStaff(m)}
+                      >
+                        <Eye className="mr-1 h-3.5 w-3.5" />
+                        Details
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          updateMember(m.id, { isActive: !m.isActive })
+                        }
+                      >
+                        {m.isActive ? "Disable" : "Enable"}
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -251,14 +264,15 @@ export default function AdminStaffPage() {
             System Audit Logs
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Action</TableHead>
-                <TableHead>Entity</TableHead>
+                <TableHead className="hidden sm:table-cell">Entity</TableHead>
                 <TableHead>Summary</TableHead>
-                <TableHead>Actor</TableHead>
+                <TableHead className="hidden md:table-cell">Actor</TableHead>
+                <TableHead className="text-right">Details</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -267,12 +281,22 @@ export default function AdminStaffPage() {
                   <TableCell>
                     <Badge variant="outline">{log.action}</Badge>
                   </TableCell>
-                  <TableCell className="text-xs font-mono">
+                  <TableCell className="hidden sm:table-cell text-xs font-mono">
                     {log.entityType}
                   </TableCell>
                   <TableCell className="text-xs">{log.summary}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                     {log.actorName} ({log.actorRole})
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setSelectedAudit(log)}
+                    >
+                      <Eye className="mr-1 h-3.5 w-3.5" />
+                      Details
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -280,6 +304,71 @@ export default function AdminStaffPage() {
           </Table>
         </CardContent>
       </Card>
+
+      <AdminDetailsDialog
+        open={Boolean(selectedStaff)}
+        onOpenChange={(open) => !open && setSelectedStaff(null)}
+        title={selectedStaff?.fullName ?? "Staff Details"}
+        subtitle={`${selectedStaff?.role ?? ""} • ${selectedStaff?.departmentName ?? ""}`}
+        badges={
+          selectedStaff
+            ? [
+                { label: selectedStaff.role, variant: "outline" },
+                { label: selectedStaff.isActive ? "Active" : "Disabled", variant: selectedStaff.isActive ? "default" : "secondary" },
+              ]
+            : []
+        }
+        fields={
+          selectedStaff
+            ? [
+                { label: "Full Name", value: selectedStaff.fullName },
+                { label: "Email Address", value: selectedStaff.email },
+                { label: "Phone Number", value: selectedStaff.phone },
+                { label: "Department", value: selectedStaff.departmentName },
+                {
+                  label: "Created At",
+                  value: new Date(selectedStaff.createdAt).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  }),
+                  fullWidth: true,
+                },
+              ]
+            : []
+        }
+      />
+
+      <AdminDetailsDialog
+        open={Boolean(selectedAudit)}
+        onOpenChange={(open) => !open && setSelectedAudit(null)}
+        title={`Audit Event — ${selectedAudit?.action ?? ""}`}
+        subtitle={`Entity: ${selectedAudit?.entityType ?? ""}`}
+        badges={
+          selectedAudit
+            ? [
+                { label: selectedAudit.action, variant: "outline" },
+                { label: selectedAudit.actorRole, variant: "secondary" },
+              ]
+            : []
+        }
+        fields={
+          selectedAudit
+            ? [
+                { label: "Actor Name", value: selectedAudit.actorName },
+                { label: "Actor Role", value: selectedAudit.actorRole },
+                { label: "Entity Type", value: selectedAudit.entityType },
+                { label: "Entity ID", value: selectedAudit.entityId },
+                {
+                  label: "Timestamp (IST)",
+                  value: new Date(selectedAudit.createdAt).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  }),
+                  fullWidth: true,
+                },
+                { label: "Summary", value: selectedAudit.summary, fullWidth: true },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

@@ -127,11 +127,19 @@
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans antialiased;
+    font-size: 16px;
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    overflow-x: clip;
   }
-  html {
-    @apply font-sans;
+  h1, h2, h3, h4 {
+    letter-spacing: -0.02em;
   }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;

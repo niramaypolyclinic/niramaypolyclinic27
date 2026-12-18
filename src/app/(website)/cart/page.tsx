@@ -94,6 +94,7 @@ export default function CartPage() {
                         src={item.imageUrl}
                         alt={item.name}
                         fill
+                        sizes="80px"
                         className="object-contain p-2"
                       />
                     </div>

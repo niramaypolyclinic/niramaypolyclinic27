@@ -24,9 +24,16 @@ function getOrCreatePrismaClient(): PrismaClient {
     new Pool({
       connectionString,
       max: 10,
+      connectionTimeoutMillis: 10_000,
+      idleTimeoutMillis: 20_000,
+      keepAlive: true,
+      allowExitOnIdle: true,
     });
 
-  if (process.env.NODE_ENV !== "production") {
+  if (!globalForPrisma.__pgPool) {
+    pool.on("error", (err) => {
+      console.error("[pg-pool] idle client error:", err.message);
+    });
     globalForPrisma.__pgPool = pool;
   }
 
@@ -36,9 +43,7 @@ function getOrCreatePrismaClient(): PrismaClient {
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.__prismaClient = client;
-  }
+  globalForPrisma.__prismaClient = client;
 
   return client;
 }

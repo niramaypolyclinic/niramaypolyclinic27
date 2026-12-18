@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,6 +25,7 @@ export default function AdminSchedulesPage() {
   const [doctorSlug, setDoctorSlug] = useState(PREVIEW_DOCTORS[0].slug);
   const [schedule, setSchedule] = useState<DoctorScheduleConfig | null>(null);
   const [leaveDate, setLeaveDate] = useState("");
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -70,19 +73,32 @@ export default function AdminSchedulesPage() {
           </p>
         </div>
 
-        <div className="w-64">
-          <Select value={doctorSlug} onValueChange={setDoctorSlug}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PREVIEW_DOCTORS.map((d) => (
-                <SelectItem key={d.id} value={d.slug}>
-                  {d.fullName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          <div className="w-full sm:w-64">
+            <Select value={doctorSlug} onValueChange={setDoctorSlug}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PREVIEW_DOCTORS.map((d) => (
+                  <SelectItem key={d.id} value={d.slug}>
+                    {d.fullName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {schedule && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDetailsOpen(true)}
+            >
+              <Eye className="mr-1.5 h-3.5 w-3.5" />
+              Schedule Summary
+            </Button>
+          )}
         </div>
       </div>
 
@@ -214,12 +230,12 @@ export default function AdminSchedulesPage() {
 
               <div className="space-y-2 border-t border-border pt-4">
                 <Label>Leave Dates</Label>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
                     type="date"
                     value={leaveDate}
                     onChange={(e) => setLeaveDate(e.target.value)}
-                    className="w-48"
+                    className="w-full sm:w-48"
                   />
                   <Button
                     type="button"
@@ -263,6 +279,53 @@ export default function AdminSchedulesPage() {
           </CardContent>
         </Card>
       )}
+
+      <AdminDetailsDialog
+        open={detailsOpen && Boolean(schedule)}
+        onOpenChange={setDetailsOpen}
+        title={`Schedule Summary — ${
+          PREVIEW_DOCTORS.find((d) => d.slug === doctorSlug)?.fullName ?? doctorSlug
+        }`}
+        subtitle="Active slot generation rules (Asia/Kolkata)"
+        badges={
+          schedule
+            ? [
+                { label: `${schedule.slotDurationMinutes} min slots`, variant: "outline" },
+                { label: `Max ${schedule.maxDailyAppointments}/day`, variant: "secondary" },
+                {
+                  label: schedule.requiresManualApproval ? "Manual Approval" : "Instant Confirm",
+                  variant: "default",
+                },
+              ]
+            : []
+        }
+        fields={
+          schedule
+            ? [
+                {
+                  label: "Working Days",
+                  value: schedule.workingDays.map((i) => WEEKDAYS[i]).join(", "),
+                },
+                {
+                  label: "Daily Shifts",
+                  value: schedule.shifts.map((s) => `${s.start} – ${s.end}`).join(", "),
+                },
+                {
+                  label: "Break Windows",
+                  value: schedule.breaks.length
+                    ? schedule.breaks.map((b) => `${b.start} – ${b.end}`).join(", ")
+                    : "None",
+                },
+                {
+                  label: "Leave Dates",
+                  value: schedule.leaveDates.length
+                    ? schedule.leaveDates.join(", ")
+                    : "No leaves scheduled",
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

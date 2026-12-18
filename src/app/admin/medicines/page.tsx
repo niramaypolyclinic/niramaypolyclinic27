@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,7 @@ import type { PublicMedicine, PublicMedicineCategory } from "@/types/public";
 export default function AdminMedicinesPage() {
   const [medicines, setMedicines] = useState<PublicMedicine[]>([]);
   const [categories, setCategories] = useState<PublicMedicineCategory[]>([]);
+  const [selected, setSelected] = useState<PublicMedicine | null>(null);
   const [catForm, setCatForm] = useState({ name: "", description: "" });
   const [medForm, setMedForm] = useState({
     name: "",
@@ -297,17 +299,58 @@ export default function AdminMedicinesPage() {
                   {med.discountedPrice ?? med.price} • Stock: {med.stockQuantity}
                 </div>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => toggleActive(med)}
-              >
-                {med.isActive ? "Deactivate" : "Activate"}
-              </Button>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelected(med)}
+                >
+                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  Details
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => toggleActive(med)}
+                >
+                  {med.isActive ? "Deactivate" : "Activate"}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ))}
       </div>
+
+      <AdminDetailsDialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => !open && setSelected(null)}
+        title={selected?.name ?? "Medicine Details"}
+        subtitle={`${selected?.brand ?? ""} • ${selected?.categoryName ?? ""}`}
+        badges={
+          selected
+            ? [
+                { label: selected.prescriptionRequired ? "Rx Required" : "OTC", variant: selected.prescriptionRequired ? "default" : "secondary" },
+                { label: selected.isActive ? "Active" : "Inactive", variant: selected.isActive ? "default" : "outline" },
+                { label: `Stock: ${selected.stockQuantity}`, variant: selected.stockQuantity <= 10 ? "destructive" : "outline" },
+              ]
+            : []
+        }
+        fields={
+          selected
+            ? [
+                { label: "SKU", value: selected.sku },
+                { label: "Pack Size", value: selected.packSize },
+                { label: "MRP", value: `₹${selected.price.toLocaleString("en-IN")}` },
+                {
+                  label: "Selling Price",
+                  value: `₹${(selected.discountedPrice ?? selected.price).toLocaleString("en-IN")}`,
+                },
+                { label: "Composition", value: selected.composition, fullWidth: true },
+                { label: "Description", value: selected.description, fullWidth: true },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

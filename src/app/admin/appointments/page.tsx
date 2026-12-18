@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +22,7 @@ import type { AppointmentRecord, AppointmentSlot } from "@/types/operations";
 
 export default function AdminAppointmentsPage() {
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [selected, setSelected] = useState<AppointmentRecord | null>(null);
   const [filters, setFilters] = useState({
     doctorSlug: "ALL",
     departmentSlug: "ALL",
@@ -351,6 +353,14 @@ export default function AdminAppointmentsPage() {
               </div>
 
               <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelected(apt)}
+                >
+                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  Details
+                </Button>
                 {apt.status === "PENDING" && (
                   <Button
                     size="sm"
@@ -405,6 +415,50 @@ export default function AdminAppointmentsPage() {
           </Card>
         ))}
       </div>
+
+      <AdminDetailsDialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => !open && setSelected(null)}
+        title={`Appointment ${selected?.bookingCode ?? ""}`}
+        subtitle={`${selected?.doctorName ?? ""} • ${selected?.departmentName ?? ""}`}
+        badges={
+          selected
+            ? [
+                {
+                  label: selected.status,
+                  variant:
+                    selected.status === "CANCELLED" || selected.status === "NO_SHOW"
+                      ? "destructive"
+                      : "default",
+                },
+                { label: `₹${selected.consultationFee} Fee`, variant: "secondary" },
+              ]
+            : []
+        }
+        fields={
+          selected
+            ? [
+                { label: "Patient Name", value: selected.patientName },
+                { label: "Mobile Number", value: selected.patientPhone },
+                { label: "Email Address", value: selected.patientEmail || "Not provided" },
+                { label: "Age / Gender", value: `${selected.patientAge} yrs • ${selected.patientGender}` },
+                { label: "Appointment Date", value: selected.appointmentDate },
+                { label: "Time Slot (IST)", value: `${selected.slotLabel} (${selected.slotTime})` },
+                { label: "Consultation Fee", value: `₹${selected.consultationFee.toLocaleString("en-IN")}` },
+                {
+                  label: "Created At",
+                  value: new Date(selected.createdAt).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  }),
+                },
+                { label: "Reason / Notes", value: selected.reason || "Routine consultation", fullWidth: true },
+                ...(selected.cancellationReason
+                  ? [{ label: "Cancellation Reason", value: selected.cancellationReason, fullWidth: true }]
+                  : []),
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

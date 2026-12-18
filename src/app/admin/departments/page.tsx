@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Eye, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +16,7 @@ type AdminDept = PublicDepartment & { doctorCount: number };
 
 export default function AdminDepartmentsPage() {
   const [departments, setDepartments] = useState<AdminDept[]>([]);
+  const [selected, setSelected] = useState<AdminDept | null>(null);
   const [form, setForm] = useState({
     name: "",
     shortDescription: "",
@@ -174,7 +176,15 @@ export default function AdminDepartmentsPage() {
                   {dept.shortDescription}
                 </p>
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelected(dept)}
+                >
+                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  Details
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -196,6 +206,36 @@ export default function AdminDepartmentsPage() {
           </Card>
         ))}
       </div>
+
+      <AdminDetailsDialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => !open && setSelected(null)}
+        title={selected?.name ?? "Department Details"}
+        subtitle={`URL Slug: /departments/${selected?.slug ?? ""}`}
+        badges={
+          selected
+            ? [
+                { label: selected.isActive ? "Active" : "Inactive", variant: selected.isActive ? "default" : "secondary" },
+                { label: `${selected.doctorCount} Assigned Doctors`, variant: "outline" },
+              ]
+            : []
+        }
+        fields={
+          selected
+            ? [
+                { label: "Department Name", value: selected.name },
+                { label: "Icon Identifier", value: selected.iconName },
+                { label: "Short Description", value: selected.shortDescription, fullWidth: true },
+                { label: "Full Description", value: selected.description, fullWidth: true },
+                {
+                  label: "Clinical Highlights",
+                  value: selected.highlights?.length ? selected.highlights.join(" • ") : "None listed",
+                  fullWidth: true,
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

@@ -76,7 +76,7 @@ export default function DoctorDashboardPage() {
           </p>
         </div>
 
-        <div className="w-64">
+        <div className="w-full sm:w-64">
           <Select value={doctorSlug} onValueChange={setDoctorSlug}>
             <SelectTrigger>
               <SelectValue />

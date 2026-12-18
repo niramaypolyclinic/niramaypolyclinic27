@@ -31,6 +31,7 @@ export function MedicineCard({ medicine }: { medicine: PublicMedicine }) {
           src={medicine.imageUrl}
           alt={medicine.name}
           fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           className="object-contain p-4 transition-transform group-hover:scale-105"
         />
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">

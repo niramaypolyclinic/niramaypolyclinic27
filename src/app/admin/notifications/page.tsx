@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bell, RefreshCw, Send } from "lucide-react";
+import { Bell, Eye, RefreshCw, Send } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export default function AdminNotificationsPage() {
   const [logs, setLogs] = useState<NotificationLogRecord[]>([]);
   const [provider, setProvider] = useState<ProviderStatus | null>(null);
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [selected, setSelected] = useState<NotificationLogRecord | null>(null);
 
   const refresh = useCallback(async () => {
     const [nRes, aRes] = await Promise.all([
@@ -150,7 +152,7 @@ export default function AdminNotificationsPage() {
             Notification History ({logs.length})
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="overflow-x-auto">
           {logs.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No notifications dispatched yet. Book an appointment, diagnostic
@@ -163,10 +165,10 @@ export default function AdminNotificationsPage() {
                   <TableHead>Channel</TableHead>
                   <TableHead>Template</TableHead>
                   <TableHead>Recipient</TableHead>
-                  <TableHead>Reference</TableHead>
+                  <TableHead className="hidden sm:table-cell">Reference</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Mode</TableHead>
-                  <TableHead />
+                  <TableHead className="hidden md:table-cell">Mode</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -181,8 +183,8 @@ export default function AdminNotificationsPage() {
                     <TableCell className="text-xs">
                       {log.recipientName} ({log.recipient})
                     </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {log.referenceCode ?? "-"}
+                    <TableCell className="hidden sm:table-cell font-mono text-xs">
+                      {log.referenceCode ?? "—"}
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -197,20 +199,30 @@ export default function AdminNotificationsPage() {
                         {log.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                       {log.providerMode}
                     </TableCell>
-                    <TableCell>
-                      {log.status === "FAILED" && (
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1.5">
                         <Button
                           size="sm"
-                          variant="ghost"
-                          onClick={() => retryLog(log.id)}
+                          variant="outline"
+                          onClick={() => setSelected(log)}
                         >
-                          <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                          Retry
+                          <Eye className="mr-1 h-3.5 w-3.5" />
+                          Details
                         </Button>
-                      )}
+                        {log.status === "FAILED" && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => retryLog(log.id)}
+                          >
+                            <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                            Retry
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -219,6 +231,51 @@ export default function AdminNotificationsPage() {
           )}
         </CardContent>
       </Card>
+
+      <AdminDetailsDialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => !open && setSelected(null)}
+        title={`Notification Log — ${selected?.channel ?? ""}`}
+        subtitle={`Template: ${selected?.templateKey ?? ""}`}
+        badges={
+          selected
+            ? [
+                { label: selected.channel, variant: "outline" },
+                {
+                  label: selected.status,
+                  variant:
+                    selected.status === "FAILED"
+                      ? "destructive"
+                      : selected.status === "SENT"
+                      ? "default"
+                      : "secondary",
+                },
+                { label: selected.providerMode, variant: "secondary" },
+              ]
+            : []
+        }
+        fields={
+          selected
+            ? [
+                { label: "Recipient Name", value: selected.recipientName },
+                { label: "Recipient Address", value: selected.recipient },
+                { label: "Reference Code", value: selected.referenceCode || "—" },
+                { label: "Attempts", value: String(selected.attempts) },
+                {
+                  label: "Created At",
+                  value: new Date(selected.createdAt).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  }),
+                },
+                { label: "Subject", value: selected.subject || "—", fullWidth: true },
+                { label: "Message Preview", value: selected.messagePreview, fullWidth: true },
+                ...(selected.errorMessage
+                  ? [{ label: "Error Message", value: selected.errorMessage, fullWidth: true }]
+                  : []),
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

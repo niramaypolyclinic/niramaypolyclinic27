@@ -67,7 +67,7 @@ export default function DoctorSchedulePage() {
           </p>
         </div>
 
-        <div className="w-64">
+        <div className="w-full sm:w-64">
           <Select value={doctorSlug} onValueChange={setDoctorSlug}>
             <SelectTrigger>
               <SelectValue />
@@ -152,7 +152,7 @@ export default function DoctorSchedulePage() {
                   type="date"
                   value={newLeaveDate}
                   onChange={(e) => setNewLeaveDate(e.target.value)}
-                  className="w-48"
+                  className="w-full sm:w-48"
                 />
                 <Button
                   type="button"

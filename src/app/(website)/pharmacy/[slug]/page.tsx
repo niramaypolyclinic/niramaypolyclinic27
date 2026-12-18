@@ -76,6 +76,7 @@ export default async function MedicineDetailsPage({
               src={medicine.imageUrl}
               alt={medicine.name}
               fill
+              sizes="(max-width: 1024px) 100vw, 40vw"
               className="object-contain p-8"
               priority
             />

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +20,7 @@ import type { PublicDiagnosticService } from "@/types/public";
 
 export default function AdminDiagnosticServicesPage() {
   const [services, setServices] = useState<PublicDiagnosticService[]>([]);
+  const [selected, setSelected] = useState<PublicDiagnosticService | null>(null);
   const [form, setForm] = useState({
     name: "",
     category: "BLOOD_TEST" as "X_RAY" | "BLOOD_TEST",
@@ -192,17 +194,64 @@ export default function AdminDiagnosticServicesPage() {
                   ₹{srv.discountedPrice ?? srv.price} • {srv.reportTurnaround}
                 </div>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => toggleActive(srv)}
-              >
-                {srv.isActive ? "Deactivate" : "Activate"}
-              </Button>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelected(srv)}
+                >
+                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  Details
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => toggleActive(srv)}
+                >
+                  {srv.isActive ? "Deactivate" : "Activate"}
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ))}
       </div>
+
+      <AdminDetailsDialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => !open && setSelected(null)}
+        title={selected?.name ?? "Diagnostic Service Details"}
+        subtitle={`Slug: ${selected?.slug ?? ""}`}
+        badges={
+          selected
+            ? [
+                { label: selected.category === "X_RAY" ? "Imaging / X-Ray / USG" : "Blood & Pathology", variant: "outline" },
+                { label: selected.isActive ? "Active" : "Inactive", variant: selected.isActive ? "default" : "secondary" },
+              ]
+            : []
+        }
+        fields={
+          selected
+            ? [
+                { label: "Standard Price", value: `₹${selected.price.toLocaleString("en-IN")}` },
+                {
+                  label: "Discounted Price",
+                  value: selected.discountedPrice
+                    ? `₹${selected.discountedPrice.toLocaleString("en-IN")}`
+                    : "No discount",
+                },
+                { label: "Report Turnaround", value: selected.reportTurnaround },
+                { label: "Operating Hours", value: selected.operatingHours },
+                { label: "Short Summary", value: selected.shortDescription, fullWidth: true },
+                { label: "Full Description", value: selected.description, fullWidth: true },
+                {
+                  label: "Preparation Instructions",
+                  value: selected.preparationInstructions,
+                  fullWidth: true,
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

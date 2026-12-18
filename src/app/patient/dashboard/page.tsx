@@ -39,7 +39,7 @@ export default function PatientDashboardPage() {
         </p>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <Card className="border-border bg-white shadow-xs">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -51,7 +51,7 @@ export default function PatientDashboardPage() {
             <div className="text-3xl font-bold text-clinic-navy">
               {counts.appointments}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button asChild size="sm">
                 <Link href="/book-appointment">Book New</Link>
               </Button>
@@ -73,7 +73,7 @@ export default function PatientDashboardPage() {
             <div className="text-3xl font-bold text-clinic-navy">
               {counts.diagnostics}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button asChild size="sm">
                 <Link href="/diagnostics/book">Book Test</Link>
               </Button>
@@ -95,7 +95,7 @@ export default function PatientDashboardPage() {
             <div className="text-3xl font-bold text-clinic-navy">
               {counts.orders}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button asChild size="sm">
                 <Link href="/pharmacy">Order Medicines</Link>
               </Button>

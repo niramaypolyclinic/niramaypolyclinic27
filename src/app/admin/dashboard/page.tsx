@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   ClipboardList,
   Download,
+  Eye,
   FlaskConical,
   IndianRupee,
   Package,
@@ -31,6 +32,7 @@ import {
   AdminAnalyticsCharts,
   type AdminChartsData,
 } from "@/components/admin/admin-analytics-charts";
+import { AdminDetailsDialog } from "@/components/admin/admin-details-dialog";
 
 interface AnalyticsResponse {
   kpis: {
@@ -92,6 +94,15 @@ function getStatusVariant(status: string): "default" | "secondary" | "destructiv
 export default function AdminDashboardPage() {
   const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<
+    NonNullable<AnalyticsResponse["recentAppointments"]>[number] | null
+  >(null);
+  const [selectedOrder, setSelectedOrder] = useState<
+    NonNullable<AnalyticsResponse["recentOrders"]>[number] | null
+  >(null);
+  const [selectedLowStock, setSelectedLowStock] = useState<
+    NonNullable<AnalyticsResponse["lowStockAlerts"]>[number] | null
+  >(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -328,7 +339,8 @@ export default function AdminDashboardPage() {
                       <TableHead className="text-xs">Patient</TableHead>
                       <TableHead className="text-xs">Doctor</TableHead>
                       <TableHead className="text-xs">Slot</TableHead>
-                      <TableHead className="text-xs text-right">Status</TableHead>
+                      <TableHead className="text-xs">Status</TableHead>
+                      <TableHead className="text-xs text-right">Details</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -347,10 +359,21 @@ export default function AdminDashboardPage() {
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                           {apt.appointmentDate} · {apt.slotLabel}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell>
                           <Badge variant={getStatusVariant(apt.status)} className="text-[11px]">
                             {apt.status}
                           </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            onClick={() => setSelectedAppointment(apt)}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Details
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -402,13 +425,24 @@ export default function AdminDashboardPage() {
                           {ord.customerName} • PIN {ord.pincode}
                         </p>
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-bold text-clinic-navy tabular-nums">
-                          ₹{ord.totalAmount.toLocaleString("en-IN")}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right">
+                          <div className="text-sm font-bold text-clinic-navy tabular-nums">
+                            ₹{ord.totalAmount.toLocaleString("en-IN")}
+                          </div>
+                          <div className="text-[10px] font-medium text-muted-foreground">
+                            {ord.paymentStatus}
+                          </div>
                         </div>
-                        <div className="text-[10px] font-medium text-muted-foreground">
-                          {ord.paymentStatus}
-                        </div>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => setSelectedOrder(ord)}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Details
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -452,12 +486,23 @@ export default function AdminDashboardPage() {
                           SKU: {med.sku}
                         </div>
                       </div>
-                      <Badge
-                        variant={med.stockQuantity <= 10 ? "destructive" : "outline"}
-                        className="shrink-0 font-mono text-xs"
-                      >
-                        {med.stockQuantity} left
-                      </Badge>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge
+                          variant={med.stockQuantity <= 10 ? "destructive" : "outline"}
+                          className="font-mono text-xs"
+                        >
+                          {med.stockQuantity} left
+                        </Badge>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => setSelectedLowStock(med)}
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Details
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -466,6 +511,119 @@ export default function AdminDashboardPage() {
           </Card>
         </div>
       </section>
+
+      <AdminDetailsDialog
+        open={Boolean(selectedAppointment)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAppointment(null);
+        }}
+        title={selectedAppointment ? `Appointment ${selectedAppointment.bookingCode}` : "Appointment Details"}
+        subtitle="Recent OPD Consultation Record"
+        badges={
+          selectedAppointment
+            ? [{ label: selectedAppointment.status, variant: getStatusVariant(selectedAppointment.status) }]
+            : []
+        }
+        fields={
+          selectedAppointment
+            ? [
+                { label: "Booking Code", value: selectedAppointment.bookingCode },
+                { label: "Patient Name", value: selectedAppointment.patientName },
+                { label: "Doctor", value: selectedAppointment.doctorName },
+                { label: "Department", value: selectedAppointment.departmentName },
+                { label: "Appointment Date", value: selectedAppointment.appointmentDate },
+                { label: "Time Slot", value: selectedAppointment.slotLabel },
+                { label: "Consultation Fee", value: `₹${selectedAppointment.fee.toLocaleString("en-IN")}` },
+              ]
+            : []
+        }
+        extra={
+          selectedAppointment && (
+            <div className="flex justify-end">
+              <Button asChild size="sm">
+                <Link href="/admin/appointments">Open Appointments Manager</Link>
+              </Button>
+            </div>
+          )
+        }
+      />
+
+      <AdminDetailsDialog
+        open={Boolean(selectedOrder)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedOrder(null);
+        }}
+        title={selectedOrder ? `Order ${selectedOrder.orderNumber}` : "Order Details"}
+        subtitle="Recent Cash on Delivery Pharmacy Order"
+        badges={
+          selectedOrder
+            ? [
+                { label: selectedOrder.orderStatus, variant: getStatusVariant(selectedOrder.orderStatus) },
+                { label: selectedOrder.paymentStatus, variant: getStatusVariant(selectedOrder.paymentStatus) },
+              ]
+            : []
+        }
+        fields={
+          selectedOrder
+            ? [
+                { label: "Order Number", value: selectedOrder.orderNumber },
+                { label: "Customer Name", value: selectedOrder.customerName },
+                { label: "Delivery PIN Code", value: selectedOrder.pincode },
+                { label: "COD Total Amount", value: `₹${selectedOrder.totalAmount.toLocaleString("en-IN")}` },
+                { label: "Order Status", value: selectedOrder.orderStatus },
+                { label: "Payment Status", value: selectedOrder.paymentStatus },
+                { label: "Placed On", value: new Date(selectedOrder.createdAt).toLocaleString("en-IN") },
+              ]
+            : []
+        }
+        extra={
+          selectedOrder && (
+            <div className="flex justify-end">
+              <Button asChild size="sm">
+                <Link href="/admin/orders">Manage in Pharmacy Orders</Link>
+              </Button>
+            </div>
+          )
+        }
+      />
+
+      <AdminDetailsDialog
+        open={Boolean(selectedLowStock)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedLowStock(null);
+        }}
+        title={selectedLowStock ? selectedLowStock.name : "Medicine Stock Alert"}
+        subtitle="Low-Stock Pharmacy Watchlist Item"
+        badges={
+          selectedLowStock
+            ? [
+                {
+                  label: selectedLowStock.stockQuantity <= 10 ? "Critical Low Stock" : "Low Stock",
+                  variant: selectedLowStock.stockQuantity <= 10 ? "destructive" : "outline",
+                },
+              ]
+            : []
+        }
+        fields={
+          selectedLowStock
+            ? [
+                { label: "Medicine Name", value: selectedLowStock.name },
+                { label: "SKU", value: selectedLowStock.sku },
+                { label: "Current Stock", value: `${selectedLowStock.stockQuantity} units remaining` },
+                { label: "Alert Threshold", value: "30 units or fewer" },
+              ]
+            : []
+        }
+        extra={
+          selectedLowStock && (
+            <div className="flex justify-end">
+              <Button asChild size="sm">
+                <Link href="/admin/inventory">Restock in Inventory</Link>
+              </Button>
+            </div>
+          )
+        }
+      />
     </div>
   );
 }
