@@ -18,7 +18,7 @@ import {
   formatINR,
   getMedicineBySlug,
   getMedicines,
-} from "@/services/public-catalog.service";
+} from "@/lib/cached-public-catalog";
 
 export async function generateStaticParams() {
   const medicines = await getMedicines();

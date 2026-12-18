@@ -4,7 +4,7 @@ import { Calendar, Clock, Stethoscope } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
-import { formatINR } from "@/services/public-catalog.service";
+import { formatINR } from "@/lib/format";
 import type { PublicDoctor } from "@/types/public";
 
 export function DoctorCard({ doctor }: { doctor: PublicDoctor }) {

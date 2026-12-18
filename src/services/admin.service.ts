@@ -1,6 +1,16 @@
+import bcrypt from "bcryptjs";
+import { isDatabaseConfigured } from "@/lib/db-mode";
 import { ConflictError, NotFoundError, PolicyError } from "@/lib/errors";
 import { getOperationsStore, nextSequenceId } from "@/lib/operations-store";
+import { prisma } from "@/lib/prisma";
 import { getTodayIST } from "@/lib/timezone";
+import {
+  getActiveDepartments,
+  getClinicSettings,
+} from "@/services/public-catalog.service";
+import { listAppointments } from "@/services/appointment.service";
+import { listDiagnosticBookings } from "@/services/diagnostic.service";
+import { listPharmacyOrders } from "@/services/pharmacy.service";
 import type {
   AuditLogRecord,
   StaffMemberRecord,
@@ -23,7 +33,7 @@ function toSlug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-export function recordAuditLog(entry: {
+export async function recordAuditLog(entry: {
   actorName?: string;
   actorRole?: string;
   action: string;
@@ -31,6 +41,29 @@ export function recordAuditLog(entry: {
   entityId: string;
   summary: string;
 }) {
+  if (isDatabaseConfigured()) {
+    const created = await prisma.auditLog.create({
+      data: {
+        actorName: entry.actorName ?? "Clinic Administrator",
+        actorRole: entry.actorRole ?? "ADMIN",
+        action: entry.action,
+        entityType: entry.entityType,
+        entityId: entry.entityId,
+        summary: entry.summary,
+      },
+    });
+    return {
+      id: created.id,
+      actorName: created.actorName,
+      actorRole: created.actorRole,
+      action: created.action,
+      entityType: created.entityType,
+      entityId: created.entityId,
+      summary: created.summary,
+      createdAt: created.createdAt.toISOString(),
+    };
+  }
+
   const log: AuditLogRecord = {
     id: nextSequenceId("audit"),
     actorName: entry.actorName ?? "Clinic Administrator",
@@ -46,6 +79,22 @@ export function recordAuditLog(entry: {
 }
 
 export async function listAuditLogs(): Promise<AuditLogRecord[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.auditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      actorName: r.actorName,
+      actorRole: r.actorRole,
+      action: r.action,
+      entityType: r.entityType,
+      entityId: r.entityId,
+      summary: r.summary,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  }
   return [...getOperationsStore().auditLogs].reverse();
 }
 
@@ -56,6 +105,25 @@ export async function listAuditLogs(): Promise<AuditLogRecord[]> {
 export async function listAdminDepartments(): Promise<
   (PublicDepartment & { doctorCount: number })[]
 > {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.department.findMany({
+      include: { _count: { select: { doctors: true } } },
+      orderBy: { name: "asc" },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      shortDescription: row.shortDescription,
+      description: row.description,
+      imageUrl: row.imageUrl,
+      iconName: row.iconName as PublicDepartment["iconName"],
+      highlights: row.highlights,
+      isActive: row.isActive,
+      doctorCount: row._count.doctors,
+    }));
+  }
+
   const store = getOperationsStore();
   const doctors = Array.from(store.doctors.values());
   return Array.from(store.departments.values()).map((dept) => ({
@@ -73,9 +141,62 @@ export async function upsertDepartment(input: {
   highlights: string[];
   isActive: boolean;
 }): Promise<PublicDepartment> {
-  const store = getOperationsStore();
   const slug = toSlug(input.name);
 
+  if (isDatabaseConfigured()) {
+    if (input.id) {
+      const updated = await prisma.department.update({
+        where: { id: input.id },
+        data: {
+          name: input.name,
+          shortDescription: input.shortDescription,
+          description: input.description,
+          iconName: input.iconName,
+          highlights: input.highlights,
+          isActive: input.isActive,
+        },
+      });
+      await recordAuditLog({
+        action: "UPDATE_DEPARTMENT",
+        entityType: "Department",
+        entityId: updated.id,
+        summary: `Updated department ${updated.name} (active=${updated.isActive}).`,
+      });
+      return {
+        ...updated,
+        iconName: updated.iconName as PublicDepartment["iconName"],
+      };
+    }
+
+    const exists = await prisma.department.findUnique({ where: { slug } });
+    if (exists) {
+      throw new ConflictError(`Department "${input.name}" already exists.`);
+    }
+
+    const created = await prisma.department.create({
+      data: {
+        slug,
+        name: input.name,
+        shortDescription: input.shortDescription,
+        description: input.description,
+        iconName: input.iconName,
+        highlights: input.highlights,
+        isActive: input.isActive,
+      },
+    });
+    await recordAuditLog({
+      action: "CREATE_DEPARTMENT",
+      entityType: "Department",
+      entityId: created.id,
+      summary: `Created department ${created.name}.`,
+    });
+    return {
+      ...created,
+      iconName: created.iconName as PublicDepartment["iconName"],
+    };
+  }
+
+  const store = getOperationsStore();
   if (input.id) {
     const existing = store.departments.get(input.id);
     if (!existing) throw new NotFoundError("Department not found.");
@@ -89,7 +210,7 @@ export async function upsertDepartment(input: {
       isActive: input.isActive,
     };
     store.departments.set(updated.id, updated);
-    recordAuditLog({
+    await recordAuditLog({
       action: "UPDATE_DEPARTMENT",
       entityType: "Department",
       entityId: updated.id,
@@ -117,7 +238,7 @@ export async function upsertDepartment(input: {
     isActive: input.isActive,
   };
   store.departments.set(created.id, created);
-  recordAuditLog({
+  await recordAuditLog({
     action: "CREATE_DEPARTMENT",
     entityType: "Department",
     entityId: created.id,
@@ -127,6 +248,29 @@ export async function upsertDepartment(input: {
 }
 
 export async function deleteDepartment(id: string): Promise<void> {
+  if (isDatabaseConfigured()) {
+    const dept = await prisma.department.findUnique({
+      where: { id },
+      include: {
+        _count: { select: { doctors: true, appointments: true } },
+      },
+    });
+    if (!dept) throw new NotFoundError("Department not found.");
+    if (dept._count.doctors > 0 || dept._count.appointments > 0) {
+      throw new PolicyError(
+        `Cannot delete "${dept.name}" because it is referenced by existing doctors or appointments. Deactivate it instead.`
+      );
+    }
+    await prisma.department.delete({ where: { id } });
+    await recordAuditLog({
+      action: "DELETE_DEPARTMENT",
+      entityType: "Department",
+      entityId: id,
+      summary: `Deleted unreferenced department ${dept.name}.`,
+    });
+    return;
+  }
+
   const store = getOperationsStore();
   const dept = store.departments.get(id);
   if (!dept) throw new NotFoundError("Department not found.");
@@ -145,7 +289,7 @@ export async function deleteDepartment(id: string): Promise<void> {
   }
 
   store.departments.delete(id);
-  recordAuditLog({
+  await recordAuditLog({
     action: "DELETE_DEPARTMENT",
     entityType: "Department",
     entityId: id,
@@ -158,6 +302,32 @@ export async function deleteDepartment(id: string): Promise<void> {
 // ============================================================================
 
 export async function listAdminDoctors(): Promise<PublicDoctor[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.doctor.findMany({
+      include: { department: true },
+      orderBy: { fullName: "asc" },
+    });
+    return rows.map((d) => ({
+      id: d.id,
+      slug: d.slug,
+      fullName: d.fullName,
+      qualification: d.qualification,
+      specialization: d.specialization,
+      departmentSlug: d.department.slug,
+      departmentName: d.department.name,
+      experienceYears: d.experienceYears,
+      consultationFee: Number(d.consultationFee),
+      biography: d.biography,
+      availableDays: d.availableDays,
+      workingHoursLabel: d.workingHoursLabel,
+      slotDurationMinutes: d.slotDurationMinutes,
+      breakTimeLabel: d.breakTimeLabel,
+      languages: d.languages,
+      imageUrl: d.imageUrl,
+      isFeatured: d.isFeatured,
+      isActive: d.isActive,
+    }));
+  }
   return Array.from(getOperationsStore().doctors.values());
 }
 
@@ -179,6 +349,102 @@ export async function upsertDoctor(input: {
   isFeatured: boolean;
   isActive: boolean;
 }): Promise<PublicDoctor> {
+  if (isDatabaseConfigured()) {
+    const dept = await prisma.department.findUnique({
+      where: { slug: input.departmentSlug },
+    });
+    if (!dept) throw new NotFoundError("Selected department does not exist.");
+
+    if (input.id) {
+      const updated = await prisma.doctor.update({
+        where: { id: input.id },
+        data: {
+          fullName: input.fullName,
+          qualification: input.qualification,
+          specialization: input.specialization,
+          departmentId: dept.id,
+          experienceYears: input.experienceYears,
+          consultationFee: input.consultationFee,
+          biography: input.biography,
+          availableDays: input.availableDays,
+          workingHoursLabel: input.workingHoursLabel,
+          slotDurationMinutes: input.slotDurationMinutes,
+          breakTimeLabel: input.breakTimeLabel,
+          languages: input.languages,
+          imageUrl: input.imageUrl,
+          isFeatured: input.isFeatured,
+          isActive: input.isActive,
+        },
+      });
+      await recordAuditLog({
+        action: "UPDATE_DOCTOR",
+        entityType: "Doctor",
+        entityId: updated.id,
+        summary: `Updated doctor ${updated.fullName} (fee ₹${input.consultationFee}, active=${updated.isActive}).`,
+      });
+      return {
+        ...updated,
+        departmentSlug: dept.slug,
+        departmentName: dept.name,
+        consultationFee: Number(updated.consultationFee),
+      };
+    }
+
+    const baseSlug = toSlug(input.fullName);
+    const exists = await prisma.doctor.findUnique({ where: { slug: baseSlug } });
+    const slug = exists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+
+    const created = await prisma.$transaction(async (tx) => {
+      const doc = await tx.doctor.create({
+        data: {
+          slug,
+          fullName: input.fullName,
+          qualification: input.qualification,
+          specialization: input.specialization,
+          departmentId: dept.id,
+          experienceYears: input.experienceYears,
+          consultationFee: input.consultationFee,
+          biography: input.biography,
+          availableDays: input.availableDays,
+          workingHoursLabel: input.workingHoursLabel,
+          slotDurationMinutes: input.slotDurationMinutes,
+          breakTimeLabel: input.breakTimeLabel,
+          languages: input.languages,
+          imageUrl: input.imageUrl,
+          isFeatured: input.isFeatured,
+          isActive: input.isActive,
+        },
+      });
+
+      await tx.doctorSchedule.create({
+        data: {
+          doctorId: doc.id,
+          workingDays: [1, 2, 3, 4, 5, 6],
+          shiftsJson: [{ start: "10:00", end: "14:00" }],
+          breaksJson: [{ start: "12:00", end: "12:15" }],
+          slotDurationMinutes: input.slotDurationMinutes,
+          maxDailyAppointments: 16,
+        },
+      });
+
+      return doc;
+    });
+
+    await recordAuditLog({
+      action: "CREATE_DOCTOR",
+      entityType: "Doctor",
+      entityId: created.id,
+      summary: `Added doctor ${created.fullName} (${dept.name}).`,
+    });
+
+    return {
+      ...created,
+      departmentSlug: dept.slug,
+      departmentName: dept.name,
+      consultationFee: Number(created.consultationFee),
+    };
+  }
+
   const store = getOperationsStore();
   const dept = Array.from(store.departments.values()).find(
     (d) => d.slug === input.departmentSlug
@@ -196,7 +462,7 @@ export async function upsertDoctor(input: {
       departmentName: dept.name,
     };
     store.doctors.set(updated.id, updated);
-    recordAuditLog({
+    await recordAuditLog({
       action: "UPDATE_DOCTOR",
       entityType: "Doctor",
       entityId: updated.id,
@@ -234,7 +500,6 @@ export async function upsertDoctor(input: {
   };
   store.doctors.set(created.id, created);
 
-  // Ensure new doctor immediately has a working schedule config for slot generation
   store.schedules.set(created.slug, {
     doctorId: created.id,
     doctorSlug: created.slug,
@@ -248,7 +513,7 @@ export async function upsertDoctor(input: {
     requiresManualApproval: false,
   });
 
-  recordAuditLog({
+  await recordAuditLog({
     action: "CREATE_DOCTOR",
     entityType: "Doctor",
     entityId: created.id,
@@ -264,6 +529,16 @@ export async function upsertDoctor(input: {
 export async function listAdminDiagnosticServices(): Promise<
   PublicDiagnosticService[]
 > {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.diagnosticService.findMany({
+      orderBy: { name: "asc" },
+    });
+    return rows.map((s) => ({
+      ...s,
+      price: Number(s.price),
+      discountedPrice: s.discountedPrice ? Number(s.discountedPrice) : undefined,
+    }));
+  }
   return Array.from(getOperationsStore().diagnosticServices.values());
 }
 
@@ -280,12 +555,51 @@ export async function upsertDiagnosticService(input: {
   operatingHours: string;
   isActive: boolean;
 }): Promise<PublicDiagnosticService> {
-  const store = getOperationsStore();
   const imageUrl =
     input.category === "X_RAY"
       ? "/images/diagnostics/xray.svg"
       : "/images/diagnostics/blood-test.svg";
 
+  if (isDatabaseConfigured()) {
+    if (input.id) {
+      const updated = await prisma.diagnosticService.update({
+        where: { id: input.id },
+        data: { ...input, imageUrl },
+      });
+      await recordAuditLog({
+        action: "UPDATE_DIAGNOSTIC_SERVICE",
+        entityType: "DiagnosticService",
+        entityId: updated.id,
+        summary: `Updated ${updated.name} (₹${input.price}, active=${updated.isActive}).`,
+      });
+      return {
+        ...updated,
+        price: Number(updated.price),
+        discountedPrice: updated.discountedPrice
+          ? Number(updated.discountedPrice)
+          : undefined,
+      };
+    }
+
+    const created = await prisma.diagnosticService.create({
+      data: { slug: toSlug(input.name), ...input, imageUrl },
+    });
+    await recordAuditLog({
+      action: "CREATE_DIAGNOSTIC_SERVICE",
+      entityType: "DiagnosticService",
+      entityId: created.id,
+      summary: `Added diagnostic service ${created.name} (${created.category}).`,
+    });
+    return {
+      ...created,
+      price: Number(created.price),
+      discountedPrice: created.discountedPrice
+        ? Number(created.discountedPrice)
+        : undefined,
+    };
+  }
+
+  const store = getOperationsStore();
   if (input.id) {
     const existing = store.diagnosticServices.get(input.id);
     if (!existing) throw new NotFoundError("Diagnostic service not found.");
@@ -295,7 +609,7 @@ export async function upsertDiagnosticService(input: {
       imageUrl,
     };
     store.diagnosticServices.set(updated.id, updated);
-    recordAuditLog({
+    await recordAuditLog({
       action: "UPDATE_DIAGNOSTIC_SERVICE",
       entityType: "DiagnosticService",
       entityId: updated.id,
@@ -311,7 +625,7 @@ export async function upsertDiagnosticService(input: {
     imageUrl,
   };
   store.diagnosticServices.set(created.id, created);
-  recordAuditLog({
+  await recordAuditLog({
     action: "CREATE_DIAGNOSTIC_SERVICE",
     entityType: "DiagnosticService",
     entityId: created.id,
@@ -325,6 +639,12 @@ export async function upsertDiagnosticService(input: {
 // ============================================================================
 
 export async function listAdminCategories(): Promise<PublicMedicineCategory[]> {
+  if (isDatabaseConfigured()) {
+    return prisma.medicineCategory.findMany({
+      select: { id: true, slug: true, name: true, description: true },
+      orderBy: { name: "asc" },
+    });
+  }
   return Array.from(getOperationsStore().medicineCategories.values());
 }
 
@@ -332,8 +652,25 @@ export async function createMedicineCategory(input: {
   name: string;
   description: string;
 }): Promise<PublicMedicineCategory> {
-  const store = getOperationsStore();
   const slug = toSlug(input.name);
+  if (isDatabaseConfigured()) {
+    const exists = await prisma.medicineCategory.findUnique({ where: { slug } });
+    if (exists) {
+      throw new ConflictError(`Category "${input.name}" already exists.`);
+    }
+    const created = await prisma.medicineCategory.create({
+      data: { slug, name: input.name, description: input.description },
+    });
+    await recordAuditLog({
+      action: "CREATE_PHARMACY_CATEGORY",
+      entityType: "MedicineCategory",
+      entityId: created.id,
+      summary: `Added pharmacy category ${created.name}.`,
+    });
+    return created;
+  }
+
+  const store = getOperationsStore();
   if (
     Array.from(store.medicineCategories.values()).some((c) => c.slug === slug)
   ) {
@@ -346,7 +683,7 @@ export async function createMedicineCategory(input: {
     description: input.description,
   };
   store.medicineCategories.set(created.id, created);
-  recordAuditLog({
+  await recordAuditLog({
     action: "CREATE_PHARMACY_CATEGORY",
     entityType: "MedicineCategory",
     entityId: created.id,
@@ -356,6 +693,31 @@ export async function createMedicineCategory(input: {
 }
 
 export async function listAdminMedicines(): Promise<PublicMedicine[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.medicine.findMany({
+      include: { category: true },
+      orderBy: { name: "asc" },
+    });
+    return rows.map((m) => ({
+      id: m.id,
+      slug: m.slug,
+      name: m.name,
+      brand: m.brand,
+      categorySlug: m.category.slug,
+      categoryName: m.category.name,
+      composition: m.composition,
+      description: m.description,
+      packSize: m.packSize,
+      price: Number(m.price),
+      discountedPrice: m.discountedPrice ? Number(m.discountedPrice) : undefined,
+      stockQuantity: m.stockQuantity,
+      sku: m.sku,
+      prescriptionRequired: m.prescriptionRequired,
+      imageUrl: m.imageUrl,
+      isFeatured: m.isFeatured,
+      isActive: m.isActive,
+    }));
+  }
   return Array.from(getOperationsStore().medicines.values());
 }
 
@@ -374,6 +736,82 @@ export async function upsertMedicine(input: {
   isFeatured: boolean;
   isActive: boolean;
 }): Promise<PublicMedicine> {
+  if (isDatabaseConfigured()) {
+    const cat = await prisma.medicineCategory.findUnique({
+      where: { slug: input.categorySlug },
+    });
+    if (!cat) throw new NotFoundError("Pharmacy category not found.");
+
+    if (input.id) {
+      const updated = await prisma.medicine.update({
+        where: { id: input.id },
+        data: {
+          name: input.name,
+          brand: input.brand,
+          categoryId: cat.id,
+          composition: input.composition,
+          description: input.description,
+          packSize: input.packSize,
+          price: input.price,
+          discountedPrice: input.discountedPrice ?? null,
+          sku: input.sku,
+          prescriptionRequired: input.prescriptionRequired,
+          isFeatured: input.isFeatured,
+          isActive: input.isActive,
+        },
+      });
+      await recordAuditLog({
+        action: "UPDATE_MEDICINE",
+        entityType: "Medicine",
+        entityId: updated.id,
+        summary: `Updated medicine ${updated.name} (₹${input.price}, Rx=${updated.prescriptionRequired}, active=${updated.isActive}).`,
+      });
+      return {
+        ...updated,
+        categorySlug: cat.slug,
+        categoryName: cat.name,
+        price: Number(updated.price),
+        discountedPrice: updated.discountedPrice
+          ? Number(updated.discountedPrice)
+          : undefined,
+      };
+    }
+
+    const created = await prisma.medicine.create({
+      data: {
+        slug: toSlug(input.name),
+        name: input.name,
+        brand: input.brand,
+        categoryId: cat.id,
+        composition: input.composition,
+        description: input.description,
+        packSize: input.packSize,
+        price: input.price,
+        discountedPrice: input.discountedPrice ?? null,
+        sku: input.sku,
+        stockQuantity: 0,
+        prescriptionRequired: input.prescriptionRequired,
+        isFeatured: input.isFeatured,
+        isActive: input.isActive,
+      },
+    });
+    await recordAuditLog({
+      action: "CREATE_MEDICINE",
+      entityType: "Medicine",
+      entityId: created.id,
+      summary: `Added medicine ${created.name} (SKU ${created.sku}).`,
+    });
+    return {
+      ...created,
+      categorySlug: cat.slug,
+      categoryName: cat.name,
+      price: Number(created.price),
+      discountedPrice: created.discountedPrice
+        ? Number(created.discountedPrice)
+        : undefined,
+    };
+  }
+
   const store = getOperationsStore();
   const cat = Array.from(store.medicineCategories.values()).find(
     (c) => c.slug === input.categorySlug
@@ -391,7 +829,7 @@ export async function upsertMedicine(input: {
       categoryName: cat.name,
     };
     store.medicines.set(updated.id, updated);
-    recordAuditLog({
+    await recordAuditLog({
       action: "UPDATE_MEDICINE",
       entityType: "Medicine",
       entityId: updated.id,
@@ -405,11 +843,11 @@ export async function upsertMedicine(input: {
     slug: toSlug(input.name),
     ...input,
     categoryName: cat.name,
-    stockQuantity: 0, // Must receive batch in Inventory to add sellable stock
+    stockQuantity: 0,
     imageUrl: "/images/medicines/medicine-box.svg",
   };
   store.medicines.set(created.id, created);
-  recordAuditLog({
+  await recordAuditLog({
     action: "CREATE_MEDICINE",
     entityType: "Medicine",
     entityId: created.id,
@@ -423,7 +861,12 @@ export async function upsertMedicine(input: {
 // ============================================================================
 
 export async function getPatientsAndCustomersDirectory() {
-  const store = getOperationsStore();
+  const [appointments, diagnostics, orders] = await Promise.all([
+    listAppointments(),
+    listDiagnosticBookings(),
+    listPharmacyOrders(),
+  ]);
+
   const patientMap = new Map<
     string,
     {
@@ -438,7 +881,7 @@ export async function getPatientsAndCustomersDirectory() {
     }
   >();
 
-  for (const apt of store.appointments.values()) {
+  for (const apt of appointments) {
     const cur = patientMap.get(apt.patientPhone) ?? {
       phone: apt.patientPhone,
       name: apt.patientName,
@@ -454,7 +897,7 @@ export async function getPatientsAndCustomersDirectory() {
     patientMap.set(apt.patientPhone, cur);
   }
 
-  for (const diag of store.diagnosticBookings.values()) {
+  for (const diag of diagnostics) {
     const cur = patientMap.get(diag.patientPhone) ?? {
       phone: diag.patientPhone,
       name: diag.patientName,
@@ -469,7 +912,7 @@ export async function getPatientsAndCustomersDirectory() {
     patientMap.set(diag.patientPhone, cur);
   }
 
-  for (const ord of store.orders.values()) {
+  for (const ord of orders) {
     const cur = patientMap.get(ord.customerPhone) ?? {
       phone: ord.customerPhone,
       name: ord.customerName,
@@ -491,6 +934,23 @@ export async function getPatientsAndCustomersDirectory() {
 }
 
 export async function listStaffMembers(): Promise<StaffMemberRecord[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.user.findMany({
+      where: { role: { in: ["ADMIN", "STAFF", "DOCTOR"] } },
+      include: { doctor: { include: { department: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map((u) => ({
+      id: u.id,
+      fullName: u.name,
+      email: u.email,
+      phone: u.phone ?? "",
+      role: u.role as StaffRoleType,
+      departmentName: u.doctor?.department.name ?? "Clinic Operations",
+      isActive: u.isActive,
+      createdAt: u.createdAt.toISOString(),
+    }));
+  }
   return Array.from(getOperationsStore().staffMembers.values());
 }
 
@@ -501,12 +961,55 @@ export async function createStaffMember(input: {
   role: StaffRoleType;
   departmentName?: string;
 }): Promise<StaffMemberRecord> {
+  if (isDatabaseConfigured()) {
+    const existing = await prisma.user.findUnique({
+      where: { email: input.email.toLowerCase() },
+    });
+    if (existing) {
+      throw new ConflictError(
+        `Staff member with email "${input.email}" already exists.`
+      );
+    }
+
+    const tempPassword =
+      process.env.SEED_DEFAULT_PASSWORD || "ClinicCare@2026";
+    const passwordHash = await bcrypt.hash(tempPassword, 12);
+
+    const created = await prisma.user.create({
+      data: {
+        name: input.fullName,
+        email: input.email.toLowerCase(),
+        phone: input.phone,
+        passwordHash,
+        role: input.role,
+      },
+    });
+    await recordAuditLog({
+      action: "CREATE_STAFF",
+      entityType: "StaffMember",
+      entityId: created.id,
+      summary: `Added ${created.name} with role ${created.role}.`,
+    });
+    return {
+      id: created.id,
+      fullName: created.name,
+      email: created.email,
+      phone: created.phone ?? "",
+      role: created.role as StaffRoleType,
+      departmentName: input.departmentName || "Clinic Operations",
+      isActive: created.isActive,
+      createdAt: created.createdAt.toISOString(),
+    };
+  }
+
   const store = getOperationsStore();
   const duplicate = Array.from(store.staffMembers.values()).find(
     (s) => s.email.toLowerCase() === input.email.toLowerCase()
   );
   if (duplicate) {
-    throw new ConflictError(`Staff member with email "${input.email}" already exists.`);
+    throw new ConflictError(
+      `Staff member with email "${input.email}" already exists.`
+    );
   }
 
   const created: StaffMemberRecord = {
@@ -520,7 +1023,7 @@ export async function createStaffMember(input: {
     createdAt: new Date().toISOString(),
   };
   store.staffMembers.set(created.id, created);
-  recordAuditLog({
+  await recordAuditLog({
     action: "CREATE_STAFF",
     entityType: "StaffMember",
     entityId: created.id,
@@ -533,6 +1036,33 @@ export async function updateStaffMember(
   id: string,
   updates: { role?: StaffRoleType; isActive?: boolean }
 ): Promise<StaffMemberRecord> {
+  if (isDatabaseConfigured()) {
+    const updated = await prisma.user.update({
+      where: { id },
+      data: {
+        ...(updates.role ? { role: updates.role } : {}),
+        ...(typeof updates.isActive === "boolean"
+          ? { isActive: updates.isActive }
+          : {}),
+      },
+    });
+    await recordAuditLog({
+      action: "UPDATE_STAFF",
+      entityType: "StaffMember",
+      entityId: id,
+      summary: `Updated ${updated.name} (role=${updated.role}, active=${updated.isActive}).`,
+    });
+    return {
+      id: updated.id,
+      fullName: updated.name,
+      email: updated.email,
+      phone: updated.phone ?? "",
+      role: updated.role as StaffRoleType,
+      isActive: updated.isActive,
+      createdAt: updated.createdAt.toISOString(),
+    };
+  }
+
   const store = getOperationsStore();
   const existing = store.staffMembers.get(id);
   if (!existing) throw new NotFoundError("Staff member not found.");
@@ -543,7 +1073,7 @@ export async function updateStaffMember(
     isActive: updates.isActive ?? existing.isActive,
   };
   store.staffMembers.set(id, updated);
-  recordAuditLog({
+  await recordAuditLog({
     action: "UPDATE_STAFF",
     entityType: "StaffMember",
     entityId: id,
@@ -553,18 +1083,63 @@ export async function updateStaffMember(
 }
 
 export async function getClinicSettingsAdmin(): Promise<ClinicPublicSettings> {
-  return getOperationsStore().clinicSettings;
+  return getClinicSettings();
 }
 
 export async function updateClinicSettingsAdmin(
   updates: Partial<ClinicPublicSettings>
 ): Promise<ClinicPublicSettings> {
+  if (isDatabaseConfigured()) {
+    await prisma.clinicSetting.update({
+      where: { id: "default" },
+      data: {
+        ...(updates.clinicName ? { clinicName: updates.clinicName } : {}),
+        ...(updates.tagline ? { tagline: updates.tagline } : {}),
+        ...(updates.phone ? { phone: updates.phone } : {}),
+        ...(updates.emergencyPhone
+          ? { emergencyPhone: updates.emergencyPhone }
+          : {}),
+        ...(updates.whatsappNumber
+          ? { whatsappNumber: updates.whatsappNumber }
+          : {}),
+        ...(updates.email ? { email: updates.email } : {}),
+        ...(updates.address ? { address: updates.address } : {}),
+        ...(updates.city ? { city: updates.city } : {}),
+        ...(updates.state ? { state: updates.state } : {}),
+        ...(updates.pincode ? { pincode: updates.pincode } : {}),
+        ...(updates.mapEmbedUrl ? { mapEmbedUrl: updates.mapEmbedUrl } : {}),
+        ...(updates.mapDirectionsUrl
+          ? { mapDirectionsUrl: updates.mapDirectionsUrl }
+          : {}),
+        ...(typeof updates.deliveryCharge === "number"
+          ? { deliveryCharge: updates.deliveryCharge }
+          : {}),
+        ...(typeof updates.freeDeliveryThreshold === "number"
+          ? { freeDeliveryThreshold: updates.freeDeliveryThreshold }
+          : {}),
+        ...(updates.serviceablePincodes
+          ? { serviceablePincodes: updates.serviceablePincodes }
+          : {}),
+        ...(typeof updates.cancellationPolicyHours === "number"
+          ? { cancellationPolicyHours: updates.cancellationPolicyHours }
+          : {}),
+      },
+    });
+    await recordAuditLog({
+      action: "UPDATE_CLINIC_SETTINGS",
+      entityType: "ClinicSetting",
+      entityId: "default",
+      summary: `Updated clinic & website settings.`,
+    });
+    return getClinicSettings();
+  }
+
   const store = getOperationsStore();
   store.clinicSettings = {
     ...store.clinicSettings,
     ...updates,
   };
-  recordAuditLog({
+  await recordAuditLog({
     action: "UPDATE_CLINIC_SETTINGS",
     entityType: "ClinicSetting",
     entityId: "default",
@@ -578,21 +1153,25 @@ export async function updateClinicSettingsAdmin(
 // ============================================================================
 
 export async function getAdminAnalytics(now: Date = new Date()) {
-  const store = getOperationsStore();
   const today = getTodayIST(now);
-  const appointments = Array.from(store.appointments.values());
-  const diagnostics = Array.from(store.diagnosticBookings.values());
-  const orders = Array.from(store.orders.values());
-  const medicines = Array.from(store.medicines.values());
-  const doctors = Array.from(store.doctors.values());
-  const patients = await getPatientsAndCustomersDirectory();
+  const [appointments, diagnostics, orders, medicines, doctors, patients] =
+    await Promise.all([
+      listAppointments(),
+      listDiagnosticBookings(),
+      listPharmacyOrders(),
+      listAdminMedicines(),
+      listAdminDoctors(),
+      getPatientsAndCustomersDirectory(),
+    ]);
+
+  // Also ensure active departments are warmed
+  await getActiveDepartments();
 
   const activeOrders = orders.filter(
     (o) => o.orderStatus !== "CANCELLED" && o.orderStatus !== "RETURNED"
   );
   const paidOrders = orders.filter((o) => o.paymentStatus === "PAID");
 
-  // Chart 1: Appointment trends by date
   const aptDateMap = new Map<string, number>();
   for (const apt of appointments) {
     aptDateMap.set(
@@ -604,7 +1183,6 @@ export async function getAdminAnalytics(now: Date = new Date()) {
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([date, count]) => ({ date, appointments: count }));
 
-  // Chart 2: Department-wise bookings
   const deptMap = new Map<string, number>();
   for (const apt of appointments) {
     deptMap.set(
@@ -616,7 +1194,6 @@ export async function getAdminAnalytics(now: Date = new Date()) {
     ([department, count]) => ({ department, bookings: count })
   );
 
-  // Chart 3: Pharmacy sales by date
   const salesMap = new Map<string, number>();
   for (const ord of activeOrders) {
     const day = ord.createdAt.slice(0, 10);
@@ -626,7 +1203,6 @@ export async function getAdminAnalytics(now: Date = new Date()) {
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([date, revenue]) => ({ date, revenue }));
 
-  // Chart 4: Order status distribution
   const orderStatusMap = new Map<string, number>();
   for (const ord of orders) {
     orderStatusMap.set(
@@ -706,11 +1282,11 @@ export async function generateCsvReport(type: ReportExportType): Promise<{
   filename: string;
   csv: string;
 }> {
-  const store = getOperationsStore();
   const today = getTodayIST();
 
   if (type === "appointments") {
-    const rows = Array.from(store.appointments.values()).map((a) => [
+    const appointments = await listAppointments();
+    const rows = appointments.map((a) => [
       a.bookingCode,
       a.appointmentDate,
       a.slotLabel,
@@ -741,7 +1317,8 @@ export async function generateCsvReport(type: ReportExportType): Promise<{
   }
 
   if (type === "diagnostics") {
-    const rows = Array.from(store.diagnosticBookings.values()).map((d) => [
+    const bookings = await listDiagnosticBookings();
+    const rows = bookings.map((d) => [
       d.bookingCode,
       d.category,
       d.serviceName,
@@ -772,7 +1349,7 @@ export async function generateCsvReport(type: ReportExportType): Promise<{
   }
 
   if (type === "orders" || type === "cod-collection") {
-    const orders = Array.from(store.orders.values()).filter((o) =>
+    const orders = (await listPharmacyOrders()).filter((o) =>
       type === "cod-collection" ? o.paymentStatus === "PAID" : true
     );
     const rows = orders.map((o) => [
@@ -809,7 +1386,7 @@ export async function generateCsvReport(type: ReportExportType): Promise<{
     };
   }
 
-  const lowStockRows = Array.from(store.medicines.values())
+  const lowStockRows = (await listAdminMedicines())
     .filter((m) => m.stockQuantity <= 30)
     .map((m) => [
       m.sku,

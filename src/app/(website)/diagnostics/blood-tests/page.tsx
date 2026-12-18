@@ -4,7 +4,7 @@ import { ArrowLeft, FlaskConical, Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { DiagnosticCard } from "@/components/website/diagnostic-card";
-import { getDiagnosticServices } from "@/services/public-catalog.service";
+import { getDiagnosticServices } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Blood Tests & Pathology Panels",
@@ -34,7 +34,7 @@ export default async function BloodTestsPage() {
           Blood Test Services
         </h1>
         <p className="text-base text-muted-foreground">
-          Morning fasting sample collection starts at 7:30 AM (Mon–Sat) with
+          Morning fasting sample collection starts at 7:30 AM (Monâ€“Sat) with
           same-day verified lab reports.
         </p>
       </div>
@@ -43,7 +43,7 @@ export default async function BloodTestsPage() {
         <Info className="h-4 w-4 text-primary" />
         <AlertTitle className="text-clinic-navy">Fasting Guidelines</AlertTitle>
         <AlertDescription className="text-muted-foreground">
-          Tests such as Fasting Blood Sugar and Lipid Profile require 8–12 hours
+          Tests such as Fasting Blood Sugar and Lipid Profile require 8â€“12 hours
           overnight fasting. Plain water is permitted; avoid tea, coffee, or
           breakfast prior to collection.
         </AlertDescription>

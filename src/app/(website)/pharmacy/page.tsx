@@ -6,7 +6,7 @@ import {
   getClinicSettings,
   getMedicineCategories,
   getMedicines,
-} from "@/services/public-catalog.service";
+} from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Online Pharmacy (Cash on Delivery)",
@@ -41,7 +41,7 @@ export default async function PharmacyPage() {
         <div className="flex flex-wrap gap-2.5 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3.5 py-2 font-medium text-clinic-navy">
             <Truck className="h-4 w-4 text-primary" />
-            Free delivery above ₹{settings.freeDeliveryThreshold}
+            Free delivery above â‚¹{settings.freeDeliveryThreshold}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-3.5 py-2 font-medium text-clinic-navy">
             <ShieldCheck className="h-4 w-4 text-success" />

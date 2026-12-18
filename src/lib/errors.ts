@@ -33,3 +33,15 @@ export class PolicyError extends DomainError {
     super(message, 422, "POLICY_VIOLATION");
   }
 }
+
+export class UnauthorizedError extends DomainError {
+  constructor(message = "Authentication required.") {
+    super(message, 401, "UNAUTHORIZED");
+  }
+}
+
+export class ForbiddenError extends DomainError {
+  constructor(message = "You do not have permission to perform this action.") {
+    super(message, 403, "FORBIDDEN");
+  }
+}

@@ -1,4 +1,6 @@
+import { isDatabaseConfigured } from "@/lib/db-mode";
 import { getOperationsStore } from "@/lib/operations-store";
+import { prisma } from "@/lib/prisma";
 import type {
   ClinicPublicSettings,
   DiagnosticCategoryType,
@@ -11,16 +13,67 @@ import type {
 
 /**
  * Service layer for the public clinic website and storefront.
- * Reads from OperationsStore (which maps 1-to-1 to PostgreSQL/Prisma in Phase 2)
- * so Admin CRUD & Settings edits immediately reflect across public pages.
+ * Queries PostgreSQL via Prisma when `DATABASE_URL` is configured, and falls back
+ * to `OperationsStore` when database credentials are not yet supplied.
  */
 export async function getClinicSettings(): Promise<ClinicPublicSettings> {
+  if (isDatabaseConfigured()) {
+    const row = await prisma.clinicSetting.findUnique({
+      where: { id: "default" },
+    });
+    if (row) {
+      return {
+        clinicName: row.clinicName,
+        tagline: row.tagline,
+        phone: row.phone,
+        emergencyPhone: row.emergencyPhone,
+        whatsappNumber: row.whatsappNumber,
+        email: row.email,
+        address: row.address,
+        city: row.city,
+        state: row.state,
+        pincode: row.pincode,
+        timezone: row.timezone,
+        openingHours: row.openingHoursJson as ClinicPublicSettings["openingHours"],
+        mapEmbedUrl: row.mapEmbedUrl,
+        mapDirectionsUrl: row.mapDirectionsUrl,
+        deliveryCharge: Number(row.deliveryCharge),
+        freeDeliveryThreshold: Number(row.freeDeliveryThreshold),
+        serviceablePincodes: row.serviceablePincodes,
+        cancellationPolicyHours: row.cancellationPolicyHours,
+        socialLinks: row.socialLinksJson as ClinicPublicSettings["socialLinks"],
+      };
+    }
+  }
+
   return getOperationsStore().clinicSettings;
 }
 
 export async function getActiveDepartments(): Promise<
   (PublicDepartment & { doctorCount: number })[]
 > {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.department.findMany({
+      where: { isActive: true },
+      include: {
+        _count: { select: { doctors: { where: { isActive: true } } } },
+      },
+      orderBy: { name: "asc" },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      shortDescription: row.shortDescription,
+      description: row.description,
+      imageUrl: row.imageUrl,
+      iconName: row.iconName as PublicDepartment["iconName"],
+      highlights: row.highlights,
+      isActive: row.isActive,
+      doctorCount: row._count.doctors,
+    }));
+  }
+
   const store = getOperationsStore();
   const activeDoctors = Array.from(store.doctors.values()).filter(
     (doc) => doc.isActive
@@ -38,6 +91,50 @@ export async function getDepartmentBySlug(slug: string): Promise<{
   department: PublicDepartment;
   doctors: PublicDoctor[];
 } | null> {
+  if (isDatabaseConfigured()) {
+    const row = await prisma.department.findFirst({
+      where: { slug, isActive: true },
+      include: {
+        doctors: { where: { isActive: true } },
+      },
+    });
+    if (!row) return null;
+
+    return {
+      department: {
+        id: row.id,
+        slug: row.slug,
+        name: row.name,
+        shortDescription: row.shortDescription,
+        description: row.description,
+        imageUrl: row.imageUrl,
+        iconName: row.iconName as PublicDepartment["iconName"],
+        highlights: row.highlights,
+        isActive: row.isActive,
+      },
+      doctors: row.doctors.map((d) => ({
+        id: d.id,
+        slug: d.slug,
+        fullName: d.fullName,
+        qualification: d.qualification,
+        specialization: d.specialization,
+        departmentSlug: row.slug,
+        departmentName: row.name,
+        experienceYears: d.experienceYears,
+        consultationFee: Number(d.consultationFee),
+        biography: d.biography,
+        availableDays: d.availableDays,
+        workingHoursLabel: d.workingHoursLabel,
+        slotDurationMinutes: d.slotDurationMinutes,
+        breakTimeLabel: d.breakTimeLabel,
+        languages: d.languages,
+        imageUrl: d.imageUrl,
+        isFeatured: d.isFeatured,
+        isActive: d.isActive,
+      })),
+    };
+  }
+
   const store = getOperationsStore();
   const department = Array.from(store.departments.values()).find(
     (dept) => dept.isActive && dept.slug === slug
@@ -53,6 +150,39 @@ export async function getDepartmentBySlug(slug: string): Promise<{
 export async function getActiveDoctors(filters?: {
   departmentSlug?: string;
 }): Promise<PublicDoctor[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.doctor.findMany({
+      where: {
+        isActive: true,
+        ...(filters?.departmentSlug
+          ? { department: { slug: filters.departmentSlug } }
+          : {}),
+      },
+      include: { department: true },
+      orderBy: { fullName: "asc" },
+    });
+    return rows.map((d) => ({
+      id: d.id,
+      slug: d.slug,
+      fullName: d.fullName,
+      qualification: d.qualification,
+      specialization: d.specialization,
+      departmentSlug: d.department.slug,
+      departmentName: d.department.name,
+      experienceYears: d.experienceYears,
+      consultationFee: Number(d.consultationFee),
+      biography: d.biography,
+      availableDays: d.availableDays,
+      workingHoursLabel: d.workingHoursLabel,
+      slotDurationMinutes: d.slotDurationMinutes,
+      breakTimeLabel: d.breakTimeLabel,
+      languages: d.languages,
+      imageUrl: d.imageUrl,
+      isFeatured: d.isFeatured,
+      isActive: d.isActive,
+    }));
+  }
+
   const store = getOperationsStore();
   return Array.from(store.doctors.values()).filter((doc) => {
     if (!doc.isActive) return false;
@@ -69,6 +199,34 @@ export async function getActiveDoctors(filters?: {
 export async function getDoctorBySlug(
   slug: string
 ): Promise<PublicDoctor | null> {
+  if (isDatabaseConfigured()) {
+    const d = await prisma.doctor.findFirst({
+      where: { slug, isActive: true },
+      include: { department: true },
+    });
+    if (!d) return null;
+    return {
+      id: d.id,
+      slug: d.slug,
+      fullName: d.fullName,
+      qualification: d.qualification,
+      specialization: d.specialization,
+      departmentSlug: d.department.slug,
+      departmentName: d.department.name,
+      experienceYears: d.experienceYears,
+      consultationFee: Number(d.consultationFee),
+      biography: d.biography,
+      availableDays: d.availableDays,
+      workingHoursLabel: d.workingHoursLabel,
+      slotDurationMinutes: d.slotDurationMinutes,
+      breakTimeLabel: d.breakTimeLabel,
+      languages: d.languages,
+      imageUrl: d.imageUrl,
+      isFeatured: d.isFeatured,
+      isActive: d.isActive,
+    };
+  }
+
   const store = getOperationsStore();
   return (
     Array.from(store.doctors.values()).find(
@@ -80,6 +238,28 @@ export async function getDoctorBySlug(
 export async function getDiagnosticServices(
   category?: DiagnosticCategoryType
 ): Promise<PublicDiagnosticService[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.diagnosticService.findMany({
+      where: { isActive: true, ...(category ? { category } : {}) },
+      orderBy: { name: "asc" },
+    });
+    return rows.map((s) => ({
+      id: s.id,
+      slug: s.slug,
+      name: s.name,
+      category: s.category,
+      price: Number(s.price),
+      discountedPrice: s.discountedPrice ? Number(s.discountedPrice) : undefined,
+      shortDescription: s.shortDescription,
+      description: s.description,
+      preparationInstructions: s.preparationInstructions,
+      reportTurnaround: s.reportTurnaround,
+      operatingHours: s.operatingHours,
+      imageUrl: s.imageUrl,
+      isActive: s.isActive,
+    }));
+  }
+
   const store = getOperationsStore();
   return Array.from(store.diagnosticServices.values()).filter((service) => {
     if (!service.isActive) return false;
@@ -89,6 +269,12 @@ export async function getDiagnosticServices(
 }
 
 export async function getMedicineCategories(): Promise<PublicMedicineCategory[]> {
+  if (isDatabaseConfigured()) {
+    return prisma.medicineCategory.findMany({
+      select: { id: true, slug: true, name: true, description: true },
+      orderBy: { name: "asc" },
+    });
+  }
   return Array.from(getOperationsStore().medicineCategories.values());
 }
 
@@ -98,6 +284,50 @@ export async function getMedicines(filters?: {
   prescriptionOnly?: boolean;
 }): Promise<PublicMedicine[]> {
   const normalizedQuery = filters?.query?.trim().toLowerCase() ?? "";
+
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.medicine.findMany({
+      where: {
+        isActive: true,
+        ...(filters?.categorySlug
+          ? { category: { slug: filters.categorySlug } }
+          : {}),
+        ...(typeof filters?.prescriptionOnly === "boolean"
+          ? { prescriptionRequired: filters.prescriptionOnly }
+          : {}),
+      },
+      include: { category: true },
+      orderBy: { name: "asc" },
+    });
+    return rows
+      .map((m) => ({
+        id: m.id,
+        slug: m.slug,
+        name: m.name,
+        brand: m.brand,
+        categorySlug: m.category.slug,
+        categoryName: m.category.name,
+        composition: m.composition,
+        description: m.description,
+        packSize: m.packSize,
+        price: Number(m.price),
+        discountedPrice: m.discountedPrice
+          ? Number(m.discountedPrice)
+          : undefined,
+        stockQuantity: m.stockQuantity,
+        sku: m.sku,
+        prescriptionRequired: m.prescriptionRequired,
+        imageUrl: m.imageUrl,
+        isFeatured: m.isFeatured,
+        isActive: m.isActive,
+      }))
+      .filter((med) => {
+        if (!normalizedQuery) return true;
+        const searchable = `${med.name} ${med.brand} ${med.composition} ${med.categoryName}`.toLowerCase();
+        return searchable.includes(normalizedQuery);
+      });
+  }
+
   const storeMedicines = Array.from(getOperationsStore().medicines.values());
 
   return storeMedicines.filter((med) => {
@@ -122,6 +352,35 @@ export async function getMedicines(filters?: {
 export async function getMedicineBySlug(
   slug: string
 ): Promise<PublicMedicine | null> {
+  if (isDatabaseConfigured()) {
+    const m = await prisma.medicine.findFirst({
+      where: { slug, isActive: true },
+      include: { category: true },
+    });
+    if (!m) return null;
+    return {
+      id: m.id,
+      slug: m.slug,
+      name: m.name,
+      brand: m.brand,
+      categorySlug: m.category.slug,
+      categoryName: m.category.name,
+      composition: m.composition,
+      description: m.description,
+      packSize: m.packSize,
+      price: Number(m.price),
+      discountedPrice: m.discountedPrice
+        ? Number(m.discountedPrice)
+        : undefined,
+      stockQuantity: m.stockQuantity,
+      sku: m.sku,
+      prescriptionRequired: m.prescriptionRequired,
+      imageUrl: m.imageUrl,
+      isFeatured: m.isFeatured,
+      isActive: m.isActive,
+    };
+  }
+
   const storeMedicines = Array.from(getOperationsStore().medicines.values());
   return (
     storeMedicines.find((med) => med.isActive && med.slug === slug) ?? null
@@ -149,10 +408,4 @@ export async function getFeaturedHomepageData() {
   };
 }
 
-export function formatINR(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+export { formatINR } from "@/lib/format";

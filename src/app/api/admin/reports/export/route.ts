@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-response";
+import { requireRole } from "@/lib/permissions";
 import {
   generateCsvReport,
   type ReportExportType,
@@ -15,6 +16,7 @@ const VALID_TYPES: ReportExportType[] = [
 
 export async function GET(request: Request) {
   try {
+    await requireRole(["ADMIN", "STAFF"]);
     const { searchParams } = new URL(request.url);
     const rawType = (searchParams.get("type") ?? "appointments") as ReportExportType;
     if (!VALID_TYPES.includes(rawType)) {

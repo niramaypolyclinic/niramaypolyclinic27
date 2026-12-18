@@ -25,7 +25,7 @@ import { DepartmentCard } from "@/components/website/department-card";
 import { DiagnosticCard } from "@/components/website/diagnostic-card";
 import { DoctorCard } from "@/components/website/doctor-card";
 import { MedicineCard } from "@/components/pharmacy/medicine-card";
-import { getFeaturedHomepageData } from "@/services/public-catalog.service";
+import { getFeaturedHomepageData } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "ClinicCare | Trusted Multispecialty Clinic, Diagnostics & Online Pharmacy",
@@ -524,7 +524,7 @@ export default async function HomePage() {
                       Appointment & Pharmacy Desk
                     </div>
                     <div className="text-muted-foreground">
-                      {settings.phone} • Emergency: {settings.emergencyPhone}
+                      {settings.phone} â€¢ Emergency: {settings.emergencyPhone}
                     </div>
                   </div>
                 </div>

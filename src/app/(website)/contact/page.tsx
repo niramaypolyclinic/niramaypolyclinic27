@@ -3,7 +3,7 @@ import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ContactForm } from "@/components/website/contact-form";
-import { getClinicSettings } from "@/services/public-catalog.service";
+import { getClinicSettings } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Contact Us",

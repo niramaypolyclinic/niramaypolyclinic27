@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { DiagnosticBookingWizard } from "@/components/diagnostics/diagnostic-booking-wizard";
-import { getDiagnosticServices } from "@/services/public-catalog.service";
+import { getDiagnosticServices } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Book Diagnostic Test (X-Ray & Blood Tests)",

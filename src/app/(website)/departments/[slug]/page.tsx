@@ -9,7 +9,7 @@ import { DoctorCard } from "@/components/website/doctor-card";
 import {
   getActiveDepartments,
   getDepartmentBySlug,
-} from "@/services/public-catalog.service";
+} from "@/lib/cached-public-catalog";
 
 export async function generateStaticParams() {
   const departments = await getActiveDepartments();

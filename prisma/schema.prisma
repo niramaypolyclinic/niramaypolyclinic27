@@ -1,0 +1,574 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum Role {
+  ADMIN
+  STAFF
+  DOCTOR
+  PATIENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+enum DiagnosticCategory {
+  X_RAY
+  BLOOD_TEST
+}
+
+enum DiagnosticBookingStatus {
+  PENDING
+  CONFIRMED
+  SAMPLE_COLLECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+enum PrescriptionStatus {
+  NOT_REQUIRED
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum InventoryMovementType {
+  PURCHASE_IN
+  SALE_DEDUCT
+  CANCEL_RESTORE
+  EXPIRED_WRITEOFF
+  MANUAL_ADJUST
+}
+
+enum NotificationChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum NotificationStatus {
+  SENT
+  TEST_MODE_LOGGED
+  SKIPPED_NO_CONSENT
+  FAILED
+}
+
+// ============================================================================
+// AUTHENTICATION & ACCESS CONTROL
+// ============================================================================
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?  @unique
+  passwordHash String
+  role         Role     @default(PATIENT)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  patient   Patient?
+  doctor    Doctor?
+  cart      Cart?
+  addresses Address[]
+  orders    Order[]
+  auditLogs AuditLog[]
+  accounts  Account[]
+  sessions  Session[]
+
+  @@index([role])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ============================================================================
+// CLINIC: PATIENTS, DEPARTMENTS, DOCTORS, APPOINTMENTS, DIAGNOSTICS
+// ============================================================================
+
+model Patient {
+  id               String    @id @default(cuid())
+  userId           String?   @unique
+  fullName         String
+  phone            String    @unique
+  email            String?
+  dateOfBirth      DateTime?
+  age              Int?
+  gender           Gender?
+  bloodGroup       String?
+  emergencyContact String?
+  dpdpConsentAt    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user               User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  appointments       Appointment[]
+  diagnosticBookings DiagnosticBooking[]
+  addresses          Address[]
+}
+
+model Department {
+  id               String   @id @default(cuid())
+  slug             String   @unique
+  name             String
+  shortDescription String
+  description      String
+  imageUrl         String   @default("/images/departments/department-care.svg")
+  iconName         String   @default("Stethoscope")
+  highlights       String[]
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  doctors      Doctor[]
+  appointments Appointment[]
+}
+
+model Doctor {
+  id                  String   @id @default(cuid())
+  userId              String?  @unique
+  slug                String   @unique
+  fullName            String
+  qualification       String
+  specialization      String
+  departmentId        String
+  experienceYears     Int
+  consultationFee     Decimal  @db.Decimal(10, 2)
+  biography           String
+  availableDays       String[]
+  workingHoursLabel   String
+  slotDurationMinutes Int      @default(15)
+  breakTimeLabel      String   @default("12:00 PM - 12:15 PM")
+  languages           String[]
+  imageUrl            String   @default("/images/doctors/dr-rahul-sharma.svg")
+  isFeatured          Boolean  @default(true)
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department   Department      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  schedule     DoctorSchedule?
+  leaves       DoctorLeave[]
+  appointments Appointment[]
+
+  @@index([departmentId, isActive])
+}
+
+model DoctorSchedule {
+  id                     String   @id @default(cuid())
+  doctorId               String   @unique
+  workingDays            Int[]
+  shiftsJson             Json
+  breaksJson             Json
+  slotDurationMinutes    Int      @default(15)
+  maxDailyAppointments   Int      @default(16)
+  specialHoursJson       Json     @default("{}")
+  requiresManualApproval Boolean  @default(false)
+  updatedAt              DateTime @updatedAt
+
+  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+}
+
+model DoctorLeave {
+  id        String   @id @default(cuid())
+  doctorId  String
+  leaveDate String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([doctorId, leaveDate])
+}
+
+model Appointment {
+  id                      String            @id @default(cuid())
+  bookingCode             String            @unique
+  doctorId                String
+  departmentId            String
+  patientId               String?
+  appointmentDate         String
+  slotTime                String
+  slotLabel               String
+  consultationFeeSnapshot Decimal           @db.Decimal(10, 2)
+  patientName             String
+  patientPhone            String
+  patientEmail            String?
+  patientAge              Int
+  patientGender           Gender
+  reason                  String?
+  whatsappOptIn           Boolean           @default(true)
+  status                  AppointmentStatus @default(CONFIRMED)
+  // Populated as "doctorId::YYYY-MM-DD::HH:mm" when active; null when CANCELLED to release the slot atomically
+  activeSlotKey           String?           @unique
+  cancellationReason      String?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+
+  doctor     Doctor     @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  patient    Patient?   @relation(fields: [patientId], references: [id], onDelete: SetNull)
+
+  @@index([doctorId, appointmentDate, status])
+  @@index([patientPhone])
+}
+
+model DiagnosticService {
+  id                      String             @id @default(cuid())
+  slug                    String             @unique
+  name                    String
+  category                DiagnosticCategory
+  price                   Decimal            @db.Decimal(10, 2)
+  discountedPrice         Decimal?           @db.Decimal(10, 2)
+  shortDescription        String
+  description             String
+  preparationInstructions String
+  reportTurnaround        String
+  operatingHours          String
+  imageUrl                String
+  isActive                Boolean            @default(true)
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+
+  bookings DiagnosticBooking[]
+
+  @@index([category, isActive])
+}
+
+model DiagnosticBooking {
+  id            String                  @id @default(cuid())
+  bookingCode   String                  @unique
+  serviceId     String
+  patientId     String?
+  category      DiagnosticCategory
+  priceSnapshot Decimal                 @db.Decimal(10, 2)
+  bookingDate   String
+  slotTime      String
+  slotLabel     String
+  patientName   String
+  patientPhone  String
+  patientEmail  String?
+  patientAge    Int
+  patientGender Gender
+  notes         String?
+  status        DiagnosticBookingStatus @default(CONFIRMED)
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+
+  service DiagnosticService @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  patient Patient?          @relation(fields: [patientId], references: [id], onDelete: SetNull)
+
+  @@index([serviceId, bookingDate, slotTime, status])
+  @@index([patientPhone])
+}
+
+// ============================================================================
+// ONLINE PHARMACY & INVENTORY
+// ============================================================================
+
+model MedicineCategory {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  medicines Medicine[]
+}
+
+model Medicine {
+  id                   String   @id @default(cuid())
+  slug                 String   @unique
+  sku                  String   @unique
+  name                 String
+  brand                String
+  categoryId           String
+  composition          String
+  description          String
+  packSize             String
+  price                Decimal  @db.Decimal(10, 2)
+  discountedPrice      Decimal? @db.Decimal(10, 2)
+  stockQuantity        Int      @default(0)
+  prescriptionRequired Boolean  @default(false)
+  imageUrl             String   @default("/images/medicines/medicine-box.svg")
+  isFeatured           Boolean  @default(false)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  category     MedicineCategory       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  batches      MedicineBatch[]
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+  transactions InventoryTransaction[]
+
+  @@index([categoryId, isActive])
+}
+
+model MedicineBatch {
+  id                String   @id @default(cuid())
+  medicineId        String
+  batchNumber       String
+  expiryDate        String
+  availableQuantity Int
+  costPrice         Decimal  @db.Decimal(10, 2)
+  supplierName      String?
+  receivedAt        DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  medicine     Medicine               @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  transactions InventoryTransaction[]
+
+  @@unique([medicineId, batchNumber])
+  @@index([medicineId, expiryDate])
+}
+
+model Cart {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+}
+
+model CartItem {
+  id         String @id @default(cuid())
+  cartId     String
+  medicineId String
+  quantity   Int
+
+  cart     Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, medicineId])
+}
+
+model Address {
+  id          String   @id @default(cuid())
+  userId      String?
+  patientId   String?
+  fullName    String
+  phone       String
+  addressLine String
+  pincode     String
+  landmark    String?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  patient Patient? @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model Order {
+  id                     String             @id @default(cuid())
+  orderNumber            String             @unique
+  userId                 String?
+  customerName           String
+  customerPhone          String
+  customerEmail          String?
+  deliveryAddress        String
+  pincode                String
+  landmark               String?
+  paymentMethod          String             @default("COD")
+  paymentStatus          PaymentStatus      @default(UNPAID)
+  orderStatus            OrderStatus        @default(CONFIRMED)
+  prescriptionRequired   Boolean            @default(false)
+  prescriptionStatus     PrescriptionStatus @default(NOT_REQUIRED)
+  prescriptionFileName   String?
+  prescriptionReviewNote String?
+  itemsSubtotal          Decimal            @db.Decimal(10, 2)
+  deliveryCharge         Decimal            @db.Decimal(10, 2)
+  totalAmount            Decimal            @db.Decimal(10, 2)
+  idempotencyKey         String?            @unique
+  cancellationReason     String?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  user  User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items OrderItem[]
+
+  @@index([customerPhone])
+  @@index([orderStatus, createdAt])
+}
+
+model OrderItem {
+  id                   String  @id @default(cuid())
+  orderId              String
+  medicineId           String
+  skuSnapshot          String
+  medicineNameSnapshot String
+  brandSnapshot        String
+  packSizeSnapshot     String
+  unitPriceSnapshot    Decimal @db.Decimal(10, 2)
+  quantity             Int
+  lineTotal            Decimal @db.Decimal(10, 2)
+  prescriptionRequired Boolean @default(false)
+  batchAllocationsJson Json    @default("[]")
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+}
+
+model InventoryTransaction {
+  id            String                @id @default(cuid())
+  medicineId    String
+  batchId       String?
+  type          InventoryMovementType
+  quantityDelta Int
+  balanceAfter  Int
+  referenceId   String?
+  note          String
+  createdAt     DateTime              @default(now())
+
+  medicine Medicine       @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  batch    MedicineBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([medicineId, createdAt])
+}
+
+// ============================================================================
+// NOTIFICATIONS & ADMINISTRATION
+// ============================================================================
+
+model Notification {
+  id             String              @id @default(cuid())
+  channel        NotificationChannel
+  providerMode   String
+  templateKey    String
+  recipient      String
+  recipientName  String
+  subject        String?
+  messagePreview String
+  referenceCode  String?
+  status         NotificationStatus
+  attempts       Int                 @default(1)
+  errorMessage   String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([recipient, createdAt])
+}
+
+model NotificationConsent {
+  id            String   @id @default(cuid())
+  phone         String   @unique
+  email         String?
+  whatsappOptIn Boolean  @default(true)
+  emailOptIn    Boolean  @default(true)
+  updatedAt     DateTime @updatedAt
+}
+
+model ClinicSetting {
+  id                      String   @id @default("default")
+  clinicName              String
+  tagline                 String
+  phone                   String
+  emergencyPhone          String
+  whatsappNumber          String
+  email                   String
+  address                 String
+  city                    String
+  state                   String
+  pincode                 String
+  timezone                String   @default("Asia/Kolkata")
+  openingHoursJson        Json
+  mapEmbedUrl             String
+  mapDirectionsUrl        String
+  deliveryCharge          Decimal  @db.Decimal(10, 2)
+  freeDeliveryThreshold   Decimal  @db.Decimal(10, 2)
+  serviceablePincodes     String[]
+  cancellationPolicyHours Int      @default(4)
+  socialLinksJson         Json     @default("{}")
+  updatedAt               DateTime @updatedAt
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  actorName   String
+  actorRole   String
+  action      String
+  entityType  String
+  entityId    String
+  summary     String
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, createdAt])
+}

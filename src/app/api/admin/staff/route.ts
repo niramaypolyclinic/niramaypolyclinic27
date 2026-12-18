@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-response";
+import { requireRole } from "@/lib/permissions";
 import {
   createStaffMember,
   listAuditLogs,
@@ -10,6 +11,7 @@ import { createStaffSchema } from "@/validations/admin";
 
 export async function GET() {
   try {
+    await requireRole(["ADMIN"]);
     const [staff, auditLogs] = await Promise.all([
       listStaffMembers(),
       listAuditLogs(),
@@ -22,6 +24,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    await requireRole(["ADMIN"]);
     const body = await request.json();
     const parsed = createStaffSchema.parse(body);
     const member = await createStaffMember(parsed);
@@ -33,6 +36,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    await requireRole(["ADMIN"]);
     const body = await request.json();
     const member = await updateStaffMember(String(body.id), {
       role: body.role,

@@ -4,7 +4,7 @@ import { DoctorsDirectory } from "@/components/website/doctors-directory";
 import {
   getActiveDepartments,
   getActiveDoctors,
-} from "@/services/public-catalog.service";
+} from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Our Doctors",

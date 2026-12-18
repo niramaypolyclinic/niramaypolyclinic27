@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-response";
+import { ForbiddenError } from "@/lib/errors";
+import { requireRole } from "@/lib/permissions";
 import {
   cancelAppointment,
   rescheduleAppointment,
@@ -12,14 +14,34 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await requireRole(["ADMIN", "STAFF", "DOCTOR", "PATIENT"]);
     const { id } = await context.params;
     const body = await request.json();
     const parsed = updateAppointmentActionSchema.parse(body);
 
+    if (session?.user.role === "PATIENT" && parsed.action !== "CANCEL") {
+      throw new ForbiddenError("Patients may only cancel their appointments.");
+    }
+    if (
+      session?.user.role === "DOCTOR" &&
+      (parsed.action === "RESCHEDULE" ||
+        (parsed.action === "STATUS" &&
+          parsed.status !== "COMPLETED" &&
+          parsed.status !== "NO_SHOW"))
+    ) {
+      throw new ForbiddenError(
+        "Doctors may only mark consultations Completed or No-Show."
+      );
+    }
+
     if (parsed.action === "CANCEL") {
+      const canBypass =
+        !session ||
+        session.user.role === "ADMIN" ||
+        session.user.role === "STAFF";
       const appointment = await cancelAppointment(id, {
         reason: parsed.reason,
-        bypassPolicy: parsed.bypassPolicy,
+        bypassPolicy: canBypass ? parsed.bypassPolicy : false,
       });
       return NextResponse.json({ appointment });
     }

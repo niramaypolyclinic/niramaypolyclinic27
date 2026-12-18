@@ -1,6 +1,8 @@
+import { isDatabaseConfigured } from "@/lib/db-mode";
 import { sendClinicEmail, type EmailTemplatePayload } from "@/lib/email";
 import { NotFoundError } from "@/lib/errors";
 import { getOperationsStore, nextSequenceId } from "@/lib/operations-store";
+import { prisma } from "@/lib/prisma";
 import {
   sendWhatsAppTemplateMessage,
   type WhatsAppFetch,
@@ -20,6 +22,32 @@ export async function upsertNotificationConsent(input: {
   whatsappOptIn: boolean;
   emailOptIn?: boolean;
 }): Promise<NotificationConsentRecord> {
+  if (isDatabaseConfigured()) {
+    const row = await prisma.notificationConsent.upsert({
+      where: { phone: input.phone },
+      update: {
+        ...(input.email ? { email: input.email } : {}),
+        whatsappOptIn: input.whatsappOptIn,
+        ...(typeof input.emailOptIn === "boolean"
+          ? { emailOptIn: input.emailOptIn }
+          : {}),
+      },
+      create: {
+        phone: input.phone,
+        email: input.email ?? null,
+        whatsappOptIn: input.whatsappOptIn,
+        emailOptIn: input.emailOptIn ?? true,
+      },
+    });
+    return {
+      phone: row.phone,
+      email: row.email ?? undefined,
+      whatsappOptIn: row.whatsappOptIn,
+      emailOptIn: row.emailOptIn,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
   const store = getOperationsStore();
   const existing = store.notificationConsents.get(input.phone);
   const record: NotificationConsentRecord = {
@@ -36,10 +64,60 @@ export async function upsertNotificationConsent(input: {
 export async function getNotificationConsent(
   phone: string
 ): Promise<NotificationConsentRecord | null> {
+  if (isDatabaseConfigured()) {
+    const row = await prisma.notificationConsent.findUnique({
+      where: { phone },
+    });
+    if (!row) return null;
+    return {
+      phone: row.phone,
+      email: row.email ?? undefined,
+      whatsappOptIn: row.whatsappOptIn,
+      emailOptIn: row.emailOptIn,
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
   return getOperationsStore().notificationConsents.get(phone) ?? null;
 }
 
-function recordNotificationLog(entry: Omit<NotificationLogRecord, "id" | "createdAt" | "updatedAt">): NotificationLogRecord {
+async function recordNotificationLog(
+  entry: Omit<NotificationLogRecord, "id" | "createdAt" | "updatedAt">
+): Promise<NotificationLogRecord> {
+  if (isDatabaseConfigured()) {
+    const row = await prisma.notification.create({
+      data: {
+        channel: entry.channel,
+        providerMode: entry.providerMode,
+        templateKey: entry.templateKey,
+        recipient: entry.recipient,
+        recipientName: entry.recipientName,
+        subject: entry.subject ?? null,
+        messagePreview: entry.messagePreview,
+        referenceCode: entry.referenceCode ?? null,
+        status: entry.status,
+        attempts: entry.attempts,
+        errorMessage: entry.errorMessage ?? null,
+      },
+    });
+    return {
+      id: row.id,
+      channel: row.channel,
+      providerMode: row.providerMode as NotificationLogRecord["providerMode"],
+      templateKey: row.templateKey as NotificationTemplateKey,
+      recipient: row.recipient,
+      recipientName: row.recipientName,
+      subject: row.subject ?? undefined,
+      messagePreview: row.messagePreview,
+      referenceCode: row.referenceCode ?? undefined,
+      status: row.status,
+      attempts: row.attempts,
+      errorMessage: row.errorMessage ?? undefined,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
   const nowIso = new Date().toISOString();
   const log: NotificationLogRecord = {
     id: nextSequenceId("ntf"),
@@ -77,7 +155,7 @@ async function dispatchEventNotifications(
       template: params.emailTemplate,
     });
     logs.push(
-      recordNotificationLog({
+      await recordNotificationLog({
         channel: "EMAIL",
         providerMode: emailResult.providerMode,
         templateKey: params.templateKey,
@@ -95,7 +173,7 @@ async function dispatchEventNotifications(
 
   if (!effectiveWhatsappOptIn) {
     logs.push(
-      recordNotificationLog({
+      await recordNotificationLog({
         channel: "WHATSAPP",
         providerMode: "TEST_MODE",
         templateKey: params.templateKey,
@@ -118,7 +196,7 @@ async function dispatchEventNotifications(
       { fetchImpl: options?.whatsappFetchImpl }
     );
     logs.push(
-      recordNotificationLog({
+      await recordNotificationLog({
         channel: "WHATSAPP",
         providerMode: waResult.providerMode,
         templateKey: params.templateKey,
@@ -295,6 +373,34 @@ export async function listNotifications(filters?: {
   status?: NotificationLogRecord["status"];
   phone?: string;
 }): Promise<NotificationLogRecord[]> {
+  if (isDatabaseConfigured()) {
+    const rows = await prisma.notification.findMany({
+      where: {
+        ...(filters?.channel ? { channel: filters.channel } : {}),
+        ...(filters?.status ? { status: filters.status } : {}),
+        ...(filters?.phone ? { recipient: filters.phone } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      channel: row.channel,
+      providerMode: row.providerMode as NotificationLogRecord["providerMode"],
+      templateKey: row.templateKey as NotificationTemplateKey,
+      recipient: row.recipient,
+      recipientName: row.recipientName,
+      subject: row.subject ?? undefined,
+      messagePreview: row.messagePreview,
+      referenceCode: row.referenceCode ?? undefined,
+      status: row.status,
+      attempts: row.attempts,
+      errorMessage: row.errorMessage ?? undefined,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  }
+
   const store = getOperationsStore();
   return [...store.notifications]
     .reverse()
@@ -307,6 +413,41 @@ export async function listNotifications(filters?: {
 }
 
 export async function sendAppointmentReminder(appointmentId: string) {
+  if (isDatabaseConfigured()) {
+    const row = await prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      include: { doctor: true, department: true },
+    });
+    if (!row) throw new NotFoundError("Appointment not found.");
+    return notifyAppointmentEvent(
+      {
+        id: row.id,
+        bookingCode: row.bookingCode,
+        departmentSlug: row.department.slug,
+        departmentName: row.department.name,
+        doctorId: row.doctorId,
+        doctorSlug: row.doctor.slug,
+        doctorName: row.doctor.fullName,
+        consultationFee: Number(row.consultationFeeSnapshot),
+        appointmentDate: row.appointmentDate,
+        slotTime: row.slotTime,
+        slotLabel: row.slotLabel,
+        patientName: row.patientName,
+        patientPhone: row.patientPhone,
+        patientEmail: row.patientEmail ?? undefined,
+        patientAge: row.patientAge,
+        patientGender: row.patientGender,
+        reason: row.reason ?? undefined,
+        whatsappOptIn: row.whatsappOptIn,
+        status: row.status,
+        cancellationReason: row.cancellationReason ?? undefined,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      },
+      "REMINDER"
+    );
+  }
+
   const apt = getOperationsStore().appointments.get(appointmentId);
   if (!apt) {
     throw new NotFoundError("Appointment not found.");

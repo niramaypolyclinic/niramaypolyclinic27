@@ -4,7 +4,7 @@ import { ArrowLeft, Info, Scan } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { DiagnosticCard } from "@/components/website/diagnostic-card";
-import { getDiagnosticServices } from "@/services/public-catalog.service";
+import { getDiagnosticServices } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Digital X-Ray Services",

@@ -1,5 +1,9 @@
+import { Prisma } from "@prisma/client";
+import { isDatabaseConfigured } from "@/lib/db-mode";
 import { ConflictError, NotFoundError, PolicyError, ValidationError } from "@/lib/errors";
 import { getOperationsStore, nextSequenceId } from "@/lib/operations-store";
+import { prisma } from "@/lib/prisma";
+import { getTodayIST } from "@/lib/timezone";
 import {
   allocateStockFEFO,
   restoreAllocatedBatches,
@@ -28,13 +32,305 @@ export interface CreateCodOrderInput {
   idempotencyKey?: string;
 }
 
+function mapPrismaOrder(row: {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  deliveryAddress: string;
+  pincode: string;
+  landmark: string | null;
+  paymentMethod: string;
+  paymentStatus: "UNPAID" | "PAID" | "REFUNDED";
+  orderStatus: OrderStatus;
+  prescriptionRequired: boolean;
+  prescriptionStatus: "NOT_REQUIRED" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
+  prescriptionFileName: string | null;
+  prescriptionReviewNote: string | null;
+  itemsSubtotal: Prisma.Decimal;
+  deliveryCharge: Prisma.Decimal;
+  totalAmount: Prisma.Decimal;
+  cancellationReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  items: {
+    medicineId: string;
+    skuSnapshot: string;
+    medicineNameSnapshot: string;
+    brandSnapshot: string;
+    packSizeSnapshot: string;
+    unitPriceSnapshot: Prisma.Decimal;
+    quantity: number;
+    lineTotal: Prisma.Decimal;
+    prescriptionRequired: boolean;
+    batchAllocationsJson: Prisma.JsonValue;
+    medicine?: { slug: string } | null;
+  }[];
+}): PharmacyOrderRecord {
+  return {
+    id: row.id,
+    orderNumber: row.orderNumber,
+    customerName: row.customerName,
+    customerPhone: row.customerPhone,
+    customerEmail: row.customerEmail ?? undefined,
+    deliveryAddress: row.deliveryAddress,
+    pincode: row.pincode,
+    landmark: row.landmark ?? undefined,
+    paymentMethod: "COD",
+    paymentStatus: row.paymentStatus,
+    orderStatus: row.orderStatus,
+    prescriptionRequired: row.prescriptionRequired,
+    prescriptionStatus: row.prescriptionStatus,
+    prescriptionFileName: row.prescriptionFileName ?? undefined,
+    prescriptionReviewNote: row.prescriptionReviewNote ?? undefined,
+    itemsSubtotal: Number(row.itemsSubtotal),
+    deliveryCharge: Number(row.deliveryCharge),
+    totalAmount: Number(row.totalAmount),
+    cancellationReason: row.cancellationReason ?? undefined,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    items: row.items.map((item) => ({
+      medicineId: item.medicineId,
+      slug: item.medicine?.slug ?? "",
+      sku: item.skuSnapshot,
+      medicineNameSnapshot: item.medicineNameSnapshot,
+      brandSnapshot: item.brandSnapshot,
+      packSizeSnapshot: item.packSizeSnapshot,
+      unitPriceSnapshot: Number(item.unitPriceSnapshot),
+      quantity: item.quantity,
+      lineTotal: Number(item.lineTotal),
+      prescriptionRequired: item.prescriptionRequired,
+      batchAllocations:
+        (item.batchAllocationsJson as unknown as OrderItemSnapshot["batchAllocations"]) ??
+        [],
+    })),
+  };
+}
+
+function validatePrescriptionAttachment(
+  prescriptionRequired: boolean,
+  fileName?: string,
+  fileSizeBytes?: number
+) {
+  if (!prescriptionRequired) return;
+  if (!fileName) {
+    throw new ValidationError(
+      "A valid doctor prescription file (.jpg, .png, or .pdf) is required for prescription medicines."
+    );
+  }
+  const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
+  if (!ALLOWED_PRESCRIPTION_EXTENSIONS.includes(ext)) {
+    throw new ValidationError(
+      "Prescription must be a JPG, JPEG, PNG, or PDF file."
+    );
+  }
+  if (
+    typeof fileSizeBytes === "number" &&
+    fileSizeBytes > MAX_PRESCRIPTION_BYTES
+  ) {
+    throw new ValidationError("Prescription file size must not exceed 5 MB.");
+  }
+}
+
 export async function createCodOrder(
   input: CreateCodOrderInput,
   now: Date = new Date()
 ): Promise<PharmacyOrderRecord> {
+  const requestedQtyMap = new Map<string, number>();
+  for (const line of input.items) {
+    requestedQtyMap.set(
+      line.medicineId,
+      (requestedQtyMap.get(line.medicineId) ?? 0) + line.quantity
+    );
+  }
+
+  if (isDatabaseConfigured()) {
+    if (input.idempotencyKey) {
+      const existing = await prisma.order.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+        include: { items: { include: { medicine: { select: { slug: true } } } } },
+      });
+      if (existing) {
+        return mapPrismaOrder(existing);
+      }
+    }
+
+    const todayStr = getTodayIST(now);
+    const orderNumber = `ORD-${Date.now().toString().slice(-6)}`;
+
+    const createdOrder = await prisma.$transaction(async (tx) => {
+      const setting = await tx.clinicSetting.findUnique({
+        where: { id: "default" },
+      });
+      const serviceablePincodes = setting?.serviceablePincodes ?? ["700091"];
+      const deliveryFee = Number(setting?.deliveryCharge ?? 40);
+      const freeThreshold = Number(setting?.freeDeliveryThreshold ?? 500);
+
+      if (!serviceablePincodes.includes(input.pincode)) {
+        throw new PolicyError(
+          `PIN code ${input.pincode} is outside our Cash on Delivery zone (${serviceablePincodes.join(", ")}).`
+        );
+      }
+
+      let prescriptionRequired = false;
+      const itemDrafts: {
+        medicineId: string;
+        skuSnapshot: string;
+        medicineNameSnapshot: string;
+        brandSnapshot: string;
+        packSizeSnapshot: string;
+        unitPriceSnapshot: number;
+        quantity: number;
+        lineTotal: number;
+        prescriptionRequired: boolean;
+        batchAllocations: { batchId: string; batchNumber: string; quantity: number }[];
+      }[] = [];
+
+      for (const [medicineId, qty] of requestedQtyMap.entries()) {
+        const med = await tx.medicine.findUnique({ where: { id: medicineId } });
+        if (!med || !med.isActive) {
+          throw new NotFoundError(`Medicine "${medicineId}" is unavailable.`);
+        }
+        if (med.prescriptionRequired) prescriptionRequired = true;
+
+        const batches = await tx.medicineBatch.findMany({
+          where: {
+            medicineId: med.id,
+            availableQuantity: { gt: 0 },
+            expiryDate: { gte: todayStr },
+          },
+          orderBy: { expiryDate: "asc" },
+        });
+        const totalAvailable = batches.reduce(
+          (sum, b) => sum + b.availableQuantity,
+          0
+        );
+        if (totalAvailable < qty) {
+          throw new ConflictError(
+            `Only ${totalAvailable} unit(s) of ${med.name} are available.`
+          );
+        }
+
+        let remaining = qty;
+        const allocations: {
+          batchId: string;
+          batchNumber: string;
+          quantity: number;
+        }[] = [];
+
+        for (const batch of batches) {
+          if (remaining <= 0) break;
+          const take = Math.min(remaining, batch.availableQuantity);
+          await tx.medicineBatch.update({
+            where: { id: batch.id },
+            data: { availableQuantity: { decrement: take } },
+          });
+          allocations.push({
+            batchId: batch.id,
+            batchNumber: batch.batchNumber,
+            quantity: take,
+          });
+          remaining -= take;
+        }
+
+        const balanceAfter = totalAvailable - qty;
+        await tx.medicine.update({
+          where: { id: med.id },
+          data: { stockQuantity: balanceAfter },
+        });
+
+        for (const alloc of allocations) {
+          await tx.inventoryTransaction.create({
+            data: {
+              medicineId: med.id,
+              batchId: alloc.batchId,
+              type: "SALE_DEDUCT",
+              quantityDelta: -alloc.quantity,
+              balanceAfter,
+              referenceId: orderNumber,
+              note: `Allocated for COD order ${orderNumber}`,
+            },
+          });
+        }
+
+        const unitPrice = Number(med.discountedPrice ?? med.price);
+        itemDrafts.push({
+          medicineId: med.id,
+          skuSnapshot: med.sku,
+          medicineNameSnapshot: med.name,
+          brandSnapshot: med.brand,
+          packSizeSnapshot: med.packSize,
+          unitPriceSnapshot: unitPrice,
+          quantity: qty,
+          lineTotal: unitPrice * qty,
+          prescriptionRequired: med.prescriptionRequired,
+          batchAllocations: allocations,
+        });
+      }
+
+      validatePrescriptionAttachment(
+        prescriptionRequired,
+        input.prescriptionFileName,
+        input.prescriptionFileSizeBytes
+      );
+
+      const itemsSubtotal = itemDrafts.reduce((sum, i) => sum + i.lineTotal, 0);
+      const deliveryCharge = itemsSubtotal >= freeThreshold ? 0 : deliveryFee;
+
+      const created = await tx.order.create({
+        data: {
+          orderNumber,
+          customerName: input.customerName,
+          customerPhone: input.customerPhone,
+          customerEmail: input.customerEmail || null,
+          deliveryAddress: input.deliveryAddress,
+          pincode: input.pincode,
+          landmark: input.landmark || null,
+          paymentMethod: "COD",
+          paymentStatus: "UNPAID",
+          orderStatus: prescriptionRequired ? "PENDING" : "CONFIRMED",
+          prescriptionRequired,
+          prescriptionStatus: prescriptionRequired
+            ? "PENDING_REVIEW"
+            : "NOT_REQUIRED",
+          prescriptionFileName: input.prescriptionFileName || null,
+          itemsSubtotal,
+          deliveryCharge,
+          totalAmount: itemsSubtotal + deliveryCharge,
+          idempotencyKey: input.idempotencyKey || null,
+          items: {
+            create: itemDrafts.map((d) => ({
+              medicineId: d.medicineId,
+              skuSnapshot: d.skuSnapshot,
+              medicineNameSnapshot: d.medicineNameSnapshot,
+              brandSnapshot: d.brandSnapshot,
+              packSizeSnapshot: d.packSizeSnapshot,
+              unitPriceSnapshot: d.unitPriceSnapshot,
+              quantity: d.quantity,
+              lineTotal: d.lineTotal,
+              prescriptionRequired: d.prescriptionRequired,
+              batchAllocationsJson:
+                d.batchAllocations as unknown as Prisma.InputJsonValue,
+            })),
+          },
+        },
+        include: { items: { include: { medicine: { select: { slug: true } } } } },
+      });
+
+      return mapPrismaOrder(created);
+    });
+
+    try {
+      await notifyPharmacyOrderEvent(createdOrder, "CONFIRMATION");
+    } catch {
+      // Non-blocking notification
+    }
+    return createdOrder;
+  }
+
   const store = getOperationsStore();
 
-  // Duplicate order prevention via idempotency key
   if (input.idempotencyKey) {
     const existingOrderId = store.idempotencyKeys.get(input.idempotencyKey);
     if (existingOrderId) {
@@ -47,23 +343,12 @@ export async function createCodOrder(
 
   const settings = store.clinicSettings;
 
-  // Serviceable PIN check
   if (!settings.serviceablePincodes.includes(input.pincode)) {
     throw new PolicyError(
       `PIN code ${input.pincode} is outside our Cash on Delivery zone (${settings.serviceablePincodes.join(", ")}).`
     );
   }
 
-  // Merge duplicate medicineIds in request safely
-  const requestedQtyMap = new Map<string, number>();
-  for (const line of input.items) {
-    requestedQtyMap.set(
-      line.medicineId,
-      (requestedQtyMap.get(line.medicineId) ?? 0) + line.quantity
-    );
-  }
-
-  // Pre-validate all medicines, active status, stock, and Rx requirement before mutating batches
   let prescriptionRequired = false;
   for (const [medicineId, qty] of requestedQtyMap.entries()) {
     const med = store.medicines.get(medicineId);
@@ -80,32 +365,16 @@ export async function createCodOrder(
     }
   }
 
-  // Validate prescription upload when any item requires Rx
-  if (prescriptionRequired) {
-    if (!input.prescriptionFileName) {
-      throw new ValidationError(
-        "A valid doctor prescription file (.jpg, .png, or .pdf) is required for prescription medicines."
-      );
-    }
-    const ext = input.prescriptionFileName.split(".").pop()?.toLowerCase() ?? "";
-    if (!ALLOWED_PRESCRIPTION_EXTENSIONS.includes(ext)) {
-      throw new ValidationError(
-        "Prescription must be a JPG, JPEG, PNG, or PDF file."
-      );
-    }
-    if (
-      typeof input.prescriptionFileSizeBytes === "number" &&
-      input.prescriptionFileSizeBytes > MAX_PRESCRIPTION_BYTES
-    ) {
-      throw new ValidationError("Prescription file size must not exceed 5 MB.");
-    }
-  }
+  validatePrescriptionAttachment(
+    prescriptionRequired,
+    input.prescriptionFileName,
+    input.prescriptionFileSizeBytes
+  );
 
   const orderId = nextSequenceId("ord");
   const orderNumber = `ORD-${orderId.split("-")[1]}`;
   const nowIso = now.toISOString();
 
-  // Atomically allocate stock in FEFO order; rollback if any line fails
   const allocatedSnapshots: OrderItemSnapshot[] = [];
   try {
     for (const [medicineId, qty] of requestedQtyMap.entries()) {
@@ -188,12 +457,123 @@ export async function createCodOrder(
   return order;
 }
 
+async function restorePrismaOrderBatches(
+  tx: Prisma.TransactionClient,
+  order: PharmacyOrderRecord,
+  reason: string,
+  todayStr: string
+) {
+  for (const item of order.items) {
+    for (const alloc of item.batchAllocations) {
+      await tx.medicineBatch.updateMany({
+        where: { id: alloc.batchId },
+        data: { availableQuantity: { increment: alloc.quantity } },
+      });
+    }
+
+    const sellable = await tx.medicineBatch.aggregate({
+      where: {
+        medicineId: item.medicineId,
+        availableQuantity: { gt: 0 },
+        expiryDate: { gte: todayStr },
+      },
+      _sum: { availableQuantity: true },
+    });
+    const balanceAfter = sellable._sum.availableQuantity ?? 0;
+
+    await tx.medicine.update({
+      where: { id: item.medicineId },
+      data: { stockQuantity: balanceAfter },
+    });
+
+    const restoredQty = item.batchAllocations.reduce(
+      (sum, a) => sum + a.quantity,
+      0
+    );
+    await tx.inventoryTransaction.create({
+      data: {
+        medicineId: item.medicineId,
+        batchId: item.batchAllocations[0]?.batchId ?? null,
+        type: "CANCEL_RESTORE",
+        quantityDelta: restoredQty,
+        balanceAfter,
+        referenceId: order.orderNumber,
+        note: `Stock restored for ${order.orderNumber}: ${reason}`,
+      },
+    });
+  }
+}
+
 export async function verifyOrderPrescription(
   orderId: string,
   decision: "APPROVED" | "REJECTED",
   note?: string,
   now: Date = new Date()
 ): Promise<PharmacyOrderRecord> {
+  if (isDatabaseConfigured()) {
+    const todayStr = getTodayIST(now);
+    const updatedOrder = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: { include: { medicine: { select: { slug: true } } } } },
+      });
+      if (!existing) throw new NotFoundError("Pharmacy order not found.");
+      if (!existing.prescriptionRequired) {
+        throw new PolicyError(
+          "This order does not require prescription verification."
+        );
+      }
+      if (existing.orderStatus === "CANCELLED") {
+        throw new PolicyError("Cancelled orders cannot be reviewed.");
+      }
+
+      const mapped = mapPrismaOrder(existing);
+      if (decision === "REJECTED") {
+        await restorePrismaOrderBatches(
+          tx,
+          mapped,
+          note || "Prescription rejected by pharmacist",
+          todayStr
+        );
+        const rejected = await tx.order.update({
+          where: { id: orderId },
+          data: {
+            prescriptionStatus: "REJECTED",
+            prescriptionReviewNote:
+              note || "Invalid or unreadable prescription.",
+            orderStatus: "CANCELLED",
+            cancellationReason: note || "Prescription rejected by pharmacist",
+          },
+          include: {
+            items: { include: { medicine: { select: { slug: true } } } },
+          },
+        });
+        return mapPrismaOrder(rejected);
+      }
+
+      const approved = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          prescriptionStatus: "APPROVED",
+          prescriptionReviewNote: note || "Verified by clinic pharmacist.",
+          orderStatus:
+            existing.orderStatus === "PENDING"
+              ? "CONFIRMED"
+              : existing.orderStatus,
+        },
+        include: { items: { include: { medicine: { select: { slug: true } } } } },
+      });
+      return mapPrismaOrder(approved);
+    });
+
+    try {
+      await notifyPharmacyOrderEvent(updatedOrder, "UPDATE");
+    } catch {
+      // Non-blocking
+    }
+    return updatedOrder;
+  }
+
   const store = getOperationsStore();
   const order = store.orders.get(orderId);
   if (!order) {
@@ -256,6 +636,63 @@ export async function updateOrderStatus(
   reason?: string,
   now: Date = new Date()
 ): Promise<PharmacyOrderRecord> {
+  if (isDatabaseConfigured()) {
+    const todayStr = getTodayIST(now);
+    const updatedOrder = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { items: { include: { medicine: { select: { slug: true } } } } },
+      });
+      if (!existing) throw new NotFoundError("Pharmacy order not found.");
+      if (existing.orderStatus === "CANCELLED" && nextStatus !== "CANCELLED") {
+        throw new PolicyError(
+          "Cancelled orders cannot be moved to active fulfillment."
+        );
+      }
+      if (
+        nextStatus !== "CANCELLED" &&
+        nextStatus !== "RETURNED" &&
+        existing.prescriptionRequired &&
+        existing.prescriptionStatus !== "APPROVED"
+      ) {
+        throw new PolicyError(
+          "Prescription-required orders must be approved by a pharmacist before fulfillment."
+        );
+      }
+
+      if (nextStatus === "CANCELLED" && existing.orderStatus !== "CANCELLED") {
+        await restorePrismaOrderBatches(
+          tx,
+          mapPrismaOrder(existing),
+          reason || "Order cancelled",
+          todayStr
+        );
+      }
+
+      const updated = await tx.order.update({
+        where: { id: orderId },
+        data: {
+          orderStatus: nextStatus,
+          ...(nextStatus === "CANCELLED"
+            ? { cancellationReason: reason || "Cancelled by request" }
+            : {}),
+          ...(nextStatus === "RETURNED" && existing.paymentStatus === "PAID"
+            ? { paymentStatus: "REFUNDED" }
+            : {}),
+        },
+        include: { items: { include: { medicine: { select: { slug: true } } } } },
+      });
+      return mapPrismaOrder(updated);
+    });
+
+    try {
+      await notifyPharmacyOrderEvent(updatedOrder, "UPDATE");
+    } catch {
+      // Non-blocking
+    }
+    return updatedOrder;
+  }
+
   const store = getOperationsStore();
   const order = store.orders.get(orderId);
   if (!order) {
@@ -315,6 +752,25 @@ export async function updateOrderStatus(
 export async function markOrderCodPaid(
   orderId: string
 ): Promise<PharmacyOrderRecord> {
+  if (isDatabaseConfigured()) {
+    const existing = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!existing) throw new NotFoundError("Pharmacy order not found.");
+    if (
+      existing.orderStatus === "CANCELLED" ||
+      existing.orderStatus === "RETURNED"
+    ) {
+      throw new PolicyError(
+        "Cannot collect COD payment for a cancelled or returned order."
+      );
+    }
+    const updated = await prisma.order.update({
+      where: { id: orderId },
+      data: { paymentStatus: "PAID" },
+      include: { items: { include: { medicine: { select: { slug: true } } } } },
+    });
+    return mapPrismaOrder(updated);
+  }
+
   const store = getOperationsStore();
   const order = store.orders.get(orderId);
   if (!order) {
@@ -330,11 +786,6 @@ export async function markOrderCodPaid(
     updatedAt: new Date().toISOString(),
   };
   store.orders.set(order.id, updated);
-  try {
-    await notifyPharmacyOrderEvent(updated, "UPDATE");
-  } catch {
-    // Non-blocking notification
-  }
   return updated;
 }
 
@@ -343,6 +794,29 @@ export async function listPharmacyOrders(filters?: {
   phone?: string;
   query?: string;
 }): Promise<PharmacyOrderRecord[]> {
+  if (isDatabaseConfigured()) {
+    const q = filters?.query?.trim();
+    const rows = await prisma.order.findMany({
+      where: {
+        ...(filters?.status ? { orderStatus: filters.status } : {}),
+        ...(filters?.phone ? { customerPhone: filters.phone } : {}),
+        ...(q
+          ? {
+              OR: [
+                { orderNumber: { contains: q, mode: "insensitive" } },
+                { customerName: { contains: q, mode: "insensitive" } },
+                { customerPhone: { contains: q, mode: "insensitive" } },
+                { pincode: { contains: q, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      },
+      include: { items: { include: { medicine: { select: { slug: true } } } } },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map(mapPrismaOrder);
+  }
+
   const store = getOperationsStore();
   const q = filters?.query?.trim().toLowerCase() ?? "";
 

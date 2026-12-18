@@ -6,7 +6,7 @@ import {
   getActiveDepartments,
   getActiveDoctors,
   getClinicSettings,
-} from "@/services/public-catalog.service";
+} from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Book Doctor Appointment",

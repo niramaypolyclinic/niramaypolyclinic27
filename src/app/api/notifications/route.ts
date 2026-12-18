@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-response";
+import { ForbiddenError } from "@/lib/errors";
+import { requireRole } from "@/lib/permissions";
 import {
   getNotificationConsent,
   getNotificationProviderStatus,
@@ -11,13 +13,17 @@ import {
 
 export async function GET(request: Request) {
   try {
+    const session = await requireRole(["ADMIN", "STAFF", "PATIENT"]);
     const { searchParams } = new URL(request.url);
     const channelParam = searchParams.get("channel");
     const channel =
       channelParam === "EMAIL" || channelParam === "WHATSAPP"
         ? channelParam
         : undefined;
-    const phone = searchParams.get("phone")?.trim() || undefined;
+    const phone =
+      session?.user.role === "PATIENT" && session.user.phone
+        ? session.user.phone
+        : searchParams.get("phone")?.trim() || undefined;
 
     const [logs, consent] = await Promise.all([
       listNotifications({ channel, phone }),
@@ -36,7 +42,17 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const session = await requireRole(["ADMIN", "STAFF", "PATIENT"]);
     const body = await request.json();
+
+    if (
+      session?.user.role === "PATIENT" &&
+      body?.action !== "UPDATE_CONSENT"
+    ) {
+      throw new ForbiddenError(
+        "Patients may only update their own notification consent."
+      );
+    }
 
     if (body?.action === "REMINDER" && typeof body.appointmentId === "string") {
       const logs = await sendAppointmentReminder(body.appointmentId);

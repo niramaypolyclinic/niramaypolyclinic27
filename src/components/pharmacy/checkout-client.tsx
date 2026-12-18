@@ -39,9 +39,7 @@ export function CheckoutClient({
     pincode: "",
     landmark: "",
   });
-  const [rxFile, setRxFile] = useState<{ name: string; size: number } | null>(
-    null
-  );
+  const [rxFile, setRxFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<PharmacyOrderRecord | null>(
@@ -157,6 +155,27 @@ export function CheckoutClient({
     }
 
     try {
+      let storedPrescriptionName = "";
+      let storedPrescriptionSize = 0;
+
+      if (hasPrescriptionItems && rxFile) {
+        const uploadData = new FormData();
+        uploadData.append("bucket", "prescriptions");
+        uploadData.append("file", rxFile);
+        const uploadRes = await fetch("/api/uploads", {
+          method: "POST",
+          body: uploadData,
+        });
+        const uploadJson = await uploadRes.json();
+        if (!uploadRes.ok) {
+          setSubmitError(uploadJson.error || "Prescription upload failed.");
+          toast.error(uploadJson.error || "Prescription upload failed.");
+          return;
+        }
+        storedPrescriptionName = uploadJson.objectPath || rxFile.name;
+        storedPrescriptionSize = rxFile.size;
+      }
+
       const res = await fetch("/api/pharmacy/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -166,8 +185,8 @@ export function CheckoutClient({
             medicineId: item.medicineId,
             quantity: item.quantity,
           })),
-          prescriptionFileName: rxFile?.name ?? "",
-          prescriptionFileSizeBytes: rxFile?.size ?? 0,
+          prescriptionFileName: storedPrescriptionName,
+          prescriptionFileSizeBytes: storedPrescriptionSize,
           idempotencyKey: idempotencyKeyRef.current,
         }),
       });
@@ -322,9 +341,7 @@ export function CheckoutClient({
                   accept=".jpg,.jpeg,.png,.pdf"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    setRxFile(
-                      file ? { name: file.name, size: file.size } : null
-                    );
+                    setRxFile(file ?? null);
                   }}
                   className="bg-white"
                 />

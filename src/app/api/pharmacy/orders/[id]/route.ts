@@ -1,5 +1,8 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-response";
+import { ForbiddenError } from "@/lib/errors";
+import { requireRole } from "@/lib/permissions";
 import {
   markOrderCodPaid,
   updateOrderStatus,
@@ -12,9 +15,17 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await requireRole(["ADMIN", "STAFF", "PATIENT"]);
     const { id } = await context.params;
     const body = await request.json();
     const parsed = updateOrderActionSchema.parse(body);
+
+    if (
+      session?.user.role === "PATIENT" &&
+      (parsed.action !== "UPDATE_STATUS" || parsed.orderStatus !== "CANCELLED")
+    ) {
+      throw new ForbiddenError("Patients may only cancel eligible orders.");
+    }
 
     if (parsed.action === "VERIFY_PRESCRIPTION") {
       const order = await verifyOrderPrescription(
@@ -22,6 +33,7 @@ export async function PATCH(
         parsed.decision,
         parsed.note
       );
+      revalidateTag("clinic-catalog", { expire: 0 });
       return NextResponse.json({ order });
     }
 
@@ -35,6 +47,7 @@ export async function PATCH(
       parsed.orderStatus,
       parsed.reason
     );
+    revalidateTag("clinic-catalog", { expire: 0 });
     return NextResponse.json({ order });
   } catch (error) {
     return handleApiError(error);

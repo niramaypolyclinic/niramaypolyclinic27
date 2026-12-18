@@ -5,10 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DiagnosticCard } from "@/components/website/diagnostic-card";
-import { getDiagnosticServices } from "@/services/public-catalog.service";
+import { getDiagnosticServices } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
-  title: "Diagnostic Services — Digital X-Ray & Blood Tests",
+  title: "Diagnostic Services â€” Digital X-Ray & Blood Tests",
   description:
     "Explore ClinicCare's in-house Digital X-Ray imaging and Blood Test pathology services with clear pricing and preparation instructions.",
 };
@@ -30,7 +30,7 @@ export default async function DiagnosticsPage() {
         </h1>
         <p className="text-base text-muted-foreground">
           In-house diagnostic support coordinated directly with our consulting
-          doctors—transparent test prices, clear preparation instructions, and
+          doctorsâ€”transparent test prices, clear preparation instructions, and
           same-day reporting.
         </p>
       </section>

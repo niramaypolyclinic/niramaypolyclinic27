@@ -13,12 +13,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getClinicSettings } from "@/services/public-catalog.service";
+import { getClinicSettings } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "About ClinicCare",
   description:
-    "Learn about ClinicCare Medical Centre & Pharmacy — our mission, specialist doctors, digital diagnostics, and patient-first pharmacy.",
+    "Learn about ClinicCare Medical Centre & Pharmacy â€” our mission, specialist doctors, digital diagnostics, and patient-first pharmacy.",
 };
 
 export default async function AboutPage() {
@@ -40,8 +40,8 @@ export default async function AboutPage() {
             consultation, blood/X-ray diagnostics, and reliable medicines.
           </p>
           <p className="text-base leading-relaxed text-muted-foreground">
-            With our three core specialist physicians—supported by expandable
-            multispecialty departments—an on-site digital X-ray and pathology
+            With our three core specialist physiciansâ€”supported by expandable
+            multispecialty departmentsâ€”an on-site digital X-ray and pathology
             wing, and a licensed Cash-on-Delivery pharmacy, families receive
             coordinated medical care with full pricing transparency.
           </p>
@@ -77,7 +77,7 @@ export default async function AboutPage() {
             icon: Users,
             title: "Patient-Centered Consultations",
             description:
-              "Structured 15–20 minute appointment slots so doctors can listen carefully without rushed queues.",
+              "Structured 15â€“20 minute appointment slots so doctors can listen carefully without rushed queues.",
           },
           {
             icon: FlaskConical,
@@ -120,7 +120,7 @@ export default async function AboutPage() {
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {[
             "Verified doctor credentials and transparent OPD consultation fees.",
-            "Strict appointment slot integrity—no double-booked appointments.",
+            "Strict appointment slot integrityâ€”no double-booked appointments.",
             "Separate X-ray and Blood Test workflows with clear preparation steps.",
             "Prescription-required medicines verified by pharmacy staff before dispatch.",
             "Respect for patient medical privacy aligned with Indian DPDP guidelines.",

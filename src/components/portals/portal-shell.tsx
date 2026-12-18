@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { signOut } from "next-auth/react";
 import { useState, type ReactNode } from "react";
 import {
   Activity,
@@ -15,6 +16,7 @@ import {
   ExternalLink,
   FlaskConical,
   LayoutDashboard,
+  LogOut,
   Menu,
   Package,
   Pill,
@@ -198,6 +200,15 @@ export function PortalShell({
                 Public Site
                 <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
               </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => signOut({ callbackUrl: "/auth/login" })}
+            >
+              <LogOut className="mr-1.5 h-3.5 w-3.5" />
+              Logout
             </Button>
           </div>
         </header>

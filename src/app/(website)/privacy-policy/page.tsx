@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
-import { getClinicSettings } from "@/services/public-catalog.service";
+import { getClinicSettings } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -20,7 +20,7 @@ export default async function PrivacyPolicyPage() {
         Privacy Policy
       </h1>
       <p className="text-sm text-muted-foreground">
-        Effective for {settings.clinicName} • Jurisdiction: India (Digital
+        Effective for {settings.clinicName} â€¢ Jurisdiction: India (Digital
         Personal Data Protection Act, 2023)
       </p>
 

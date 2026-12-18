@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/api-response";
+import { requireRole } from "@/lib/permissions";
 import {
   bookDiagnosticService,
   listDiagnosticBookings,
@@ -9,6 +10,7 @@ import { createDiagnosticBookingSchema } from "@/validations/diagnostic";
 
 export async function GET(request: Request) {
   try {
+    const session = await requireRole(["ADMIN", "STAFF", "PATIENT"]);
     const { searchParams } = new URL(request.url);
     const cat = searchParams.get("category");
     const category =
@@ -16,11 +18,16 @@ export async function GET(request: Request) {
         ? (cat as DiagnosticCategoryType)
         : undefined;
 
+    const phone =
+      session?.user.role === "PATIENT" && session.user.phone
+        ? session.user.phone
+        : searchParams.get("phone") ?? undefined;
+
     const bookings = await listDiagnosticBookings({
       category,
       serviceSlug: searchParams.get("serviceSlug") ?? undefined,
       query: searchParams.get("query") ?? undefined,
-      phone: searchParams.get("phone") ?? undefined,
+      phone,
     });
     return NextResponse.json({ bookings });
   } catch (error) {

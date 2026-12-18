@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
-import { getClinicSettings } from "@/services/public-catalog.service";
+import { getClinicSettings } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Terms & Conditions",

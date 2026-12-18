@@ -80,3 +80,7 @@ tests/                 # Automated Vitest suite
    npm test
    npm run build
    ```
+
+## Production Deployment
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for complete Supabase setup, Prisma migrations, GitHub integration, Hostinger VPS / Node.js hosting, HTTPS, backups, and troubleshooting instructions.

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { signIn } from "next-auth/react";
 import { z } from "zod";
-import { Info, Lock, UserPlus } from "lucide-react";
+import { AlertCircle, Loader2, Lock, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,12 +40,14 @@ const registerSchema = z
   });
 
 export function LoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [pendingDbNotice, setPendingDbNotice] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = loginSchema.safeParse({ email, password });
     if (!res.success) {
@@ -53,12 +57,46 @@ export function LoginForm() {
         if (!next[key]) next[key] = issue.message;
       }
       setErrors(next);
-      setPendingDbNotice(false);
+      setAuthError(null);
       return;
     }
+
     setErrors({});
-    setPendingDbNotice(true);
-    toast.info("Login form validated. Auth.js backend connects in Phase 2.");
+    setAuthError(null);
+    setSubmitting(true);
+
+    try {
+      const signInResult = await signIn("credentials", {
+        email: res.data.email,
+        password: res.data.password,
+        redirect: false,
+      });
+
+      if (!signInResult || signInResult.error) {
+        setAuthError(
+          "Invalid email/password, inactive account, or database connection not yet configured."
+        );
+        return;
+      }
+
+      const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
+      const session = await sessionRes.json();
+      const role = session?.user?.role;
+      const target =
+        role === "ADMIN" || role === "STAFF"
+          ? "/admin/dashboard"
+          : role === "DOCTOR"
+          ? "/doctor/dashboard"
+          : "/patient/dashboard";
+
+      toast.success("Signed in successfully.");
+      router.push(target);
+      router.refresh();
+    } catch {
+      setAuthError("Unable to reach authentication server.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -102,22 +140,22 @@ export function LoginForm() {
             )}
           </div>
 
-          {pendingDbNotice && (
-            <Alert className="border-primary/35 bg-secondary/45">
-              <Info className="h-4 w-4 text-primary" />
-              <AlertTitle className="text-clinic-navy">
-                Authentication Pending Phase 2 Setup
-              </AlertTitle>
-              <AlertDescription className="text-xs text-muted-foreground">
-                Credentials are validated on the client, and server-side Auth.js
-                + PostgreSQL authentication will activate once Phase 2 is
-                completed.
-              </AlertDescription>
+          {authError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="text-xs">{authError}</AlertDescription>
             </Alert>
           )}
 
-          <Button type="submit" className="w-full" size="lg">
-            Sign In
+          <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+            {submitting ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Signing In...
+              </>
+            ) : (
+              "Sign In"
+            )}
           </Button>
         </form>
       </CardContent>
@@ -133,7 +171,7 @@ export function LoginForm() {
         </div>
         <div className="w-full rounded-xl bg-clinic-bg p-3 text-xs">
           <div className="font-semibold text-clinic-navy mb-1.5">
-            Operational Portal Previews (Phase 2 Auth Pending):
+            Portal Shortcuts (Protected by Auth.js once DB is connected):
           </div>
           <div className="flex flex-wrap justify-center gap-2">
             <Link
@@ -165,6 +203,7 @@ export function LoginForm() {
 }
 
 export function RegisterForm() {
+  const router = useRouter();
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -175,9 +214,10 @@ export function RegisterForm() {
     whatsappOptIn: true,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [pendingDbNotice, setPendingDbNotice] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = registerSchema.safeParse(form);
     if (!res.success) {
@@ -187,15 +227,40 @@ export function RegisterForm() {
         if (!next[key]) next[key] = issue.message;
       }
       setErrors(next);
-      setPendingDbNotice(false);
+      setServerError(null);
       return;
     }
 
     setErrors({});
-    setPendingDbNotice(true);
-    toast.info(
-      "Registration details validated. Account creation connects in Phase 2."
-    );
+    setServerError(null);
+    setSubmitting(true);
+
+    try {
+      const apiRes = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: res.data.fullName,
+          email: res.data.email,
+          phone: res.data.phone,
+          password: res.data.password,
+          dpdpConsent: true,
+          whatsappOptIn: res.data.whatsappOptIn ?? true,
+        }),
+      });
+      const data = await apiRes.json();
+      if (!apiRes.ok) {
+        setServerError(data.error || "Unable to register account.");
+        return;
+      }
+
+      toast.success("Account created! Please sign in.");
+      router.push("/auth/login");
+    } catch {
+      setServerError("Network error while creating account.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -340,21 +405,24 @@ export function RegisterForm() {
             </div>
           </div>
 
-          {pendingDbNotice && (
-            <Alert className="border-primary/35 bg-secondary/45">
-              <Info className="h-4 w-4 text-primary" />
-              <AlertTitle className="text-clinic-navy">
-                Registration Pending Phase 2 Database Setup
-              </AlertTitle>
-              <AlertDescription className="text-xs text-muted-foreground">
-                Input validation passed. Patient database storage & bcryptjs
-                password hashing will be enabled once Phase 2 is completed.
+          {serverError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="text-xs">
+                {serverError}
               </AlertDescription>
             </Alert>
           )}
 
-          <Button type="submit" className="w-full" size="lg">
-            Create Patient Account
+          <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+            {submitting ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Creating Account...
+              </>
+            ) : (
+              "Create Patient Account"
+            )}
           </Button>
         </form>
       </CardContent>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { DepartmentCard } from "@/components/website/department-card";
-import { getActiveDepartments } from "@/services/public-catalog.service";
+import { getActiveDepartments } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
   title: "Medical Departments",
