@@ -235,7 +235,7 @@ export default function AdminSettingsPage() {
           { label: `${settings.serviceablePincodes.length} COD PINs`, variant: "secondary" },
         ]}
         fields={[
-          { label: "Helpline / WhatsApp", value: `${settings.phone} • Emergency: ${settings.emergencyPhone}` },
+          { label: "Helpline / WhatsApp", value: `${settings.phone} • Desk: ${settings.emergencyPhone}` },
           { label: "Email", value: settings.email },
           { label: "Address", value: `${settings.address}, ${settings.city}, ${settings.state} – ${settings.pincode}`, fullWidth: true },
           { label: "Delivery & Free Threshold", value: `₹${settings.deliveryCharge} (Free above ₹${settings.freeDeliveryThreshold})` },

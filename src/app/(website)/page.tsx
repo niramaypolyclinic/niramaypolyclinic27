@@ -3,7 +3,6 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import {
   Activity,
-  Ambulance,
   ArrowRight,
   CalendarCheck,
   CheckCircle2,
@@ -34,7 +33,7 @@ export const metadata: Metadata = {
   title:
     "Niramay Polyclinic | Multi-Speciality OPD, Diagnostic Centre & Pharmacy",
   description:
-    "Niramay Polyclinic, Tumni Kawahagi Bazar, South Salmara, Assam – 783127. 24×7 Emergency Service, Multi-Speciality OPD, Digital High-Frequency X-Ray, USG & Color Doppler, Advanced Pathology Lab (100+ Blood Tests), ECG Facility & In-House Pharmacy. Call 8761835091.",
+    "Niramay Polyclinic, Tumni Kawahagi Bazar, South Salmara, Assam – 783127. Multi-Speciality OPD Doctor Chamber, Digital High-Frequency X-Ray, USG & Color Doppler, Advanced Pathology Lab (100+ Blood Tests), ECG Facility & In-House Pharmacy. Call 8761835091.",
 };
 
 const BOOKING_STEPS = [
@@ -70,18 +69,10 @@ const BOOKING_STEPS = [
 
 const FACILITIES_LIST = [
   {
-    title: "24×7 Emergency Service",
-    subtitle: "Doctor Available 24 Hours",
-    description:
-      "Round-the-clock emergency medical attention with an on-duty doctor available 24 hours a day.",
-    icon: Ambulance,
-    href: "/contact",
-  },
-  {
     title: "Multi-Speciality OPD",
     subtitle: "General Physician & Specialist Doctors",
     description:
-      "Consult experienced General Physicians and specialist doctors with structured time-slotted appointments.",
+      "Consult experienced General Physicians and specialist doctors in our clinic chambers with structured time-slotted appointments.",
     icon: Stethoscope,
     href: "/doctors",
   },
@@ -129,9 +120,9 @@ const FACILITIES_LIST = [
 
 const WHY_CHOOSE_ITEMS = [
   {
-    title: "24×7 Emergency & Specialist OPD",
+    title: "Multi-Speciality Doctor Chambers",
     description:
-      "Doctor available 24 hours for emergencies alongside Multi-Speciality OPD consultations.",
+      "Experienced General Physician and Specialist OPD consultations with guaranteed time-slotted bookings.",
     icon: Stethoscope,
   },
   {
@@ -172,7 +163,7 @@ export default async function HomePage() {
           <div className="space-y-6 lg:col-span-7">
             <Badge className="rounded-full bg-secondary px-3.5 py-1 text-xs font-semibold text-primary hover:bg-secondary">
               <HeartHandshake className="mr-1.5 h-3.5 w-3.5" />
-              24×7 Emergency Service • Doctor Available 24 Hours
+              Doctor Chamber • Multi-Speciality OPD &amp; Diagnostics
             </Badge>
 
             <h1 className="text-3xl font-extrabold tracking-tight text-clinic-navy sm:text-5xl lg:text-[3.25rem] lg:leading-[1.12]">
@@ -184,7 +175,7 @@ export default async function HomePage() {
 
             <p className="max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
               Serving <strong>Tumni Kawahagi Bazar, South Salmara, Assam – 783127</strong>{" "}
-              with 24×7 Emergency Care, General Physician &amp; Specialist OPD,
+              with General Physician &amp; Specialist OPD Doctor Chambers,
               Digital High-Frequency X-Ray, USG &amp; Color Doppler, Advanced
               Pathology Lab (100+ Blood Tests, Hormones, Vitamins &amp;
               Biopsy/FNAC), ECG Facility, and Genuine In-House Pharmacy.
@@ -226,9 +217,9 @@ export default async function HomePage() {
 
             <div className="grid grid-cols-2 gap-4 pt-4 sm:grid-cols-3">
               <div className="rounded-xl border border-border/80 bg-white/90 p-3.5 shadow-2xs">
-                <div className="text-xl font-bold text-primary">24×7</div>
+                <div className="text-xl font-bold text-primary">OPD Clinic</div>
                 <div className="text-xs text-muted-foreground">
-                  Emergency Doctor Available
+                  Multi-Speciality Doctor Chamber
                 </div>
               </div>
               <div className="rounded-xl border border-border/80 bg-white/90 p-3.5 shadow-2xs">
@@ -274,10 +265,10 @@ export default async function HomePage() {
               </h2>
             </div>
             <p className="text-sm text-muted-foreground max-w-md">
-              Multi-Speciality OPD, advanced imaging &amp; pathology, 24×7 emergency doctor, and genuine medicines in one place.
+              Multi-Speciality OPD, advanced imaging &amp; pathology, ECG heart checkup, and genuine medicines in one clinic.
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FACILITIES_LIST.map((facility) => {
               const Icon = facility.icon;
               return (
@@ -328,15 +319,14 @@ export default async function HomePage() {
             </h2>
             <p className="text-base leading-relaxed text-muted-foreground">
               Located at Tumni Kawahagi Bazar, South Salmara, Assam – 783127,{" "}
-              {settings.clinicName} brings together 24×7 emergency doctor care,
-              General Physician &amp; specialist OPD consultations, Digital
-              High-Frequency X-Ray, Ultrasonography (USG) &amp; Color Doppler,
-              ECG, an Advanced Pathology Lab (100+ tests), and a genuine
-              In-House Pharmacy.
+              {settings.clinicName} brings together experienced General Physician
+              &amp; specialist OPD consultations, Digital High-Frequency X-Ray,
+              Ultrasonography (USG) &amp; Color Doppler, ECG, an Advanced
+              Pathology Lab (100+ tests), and a genuine In-House Pharmacy.
             </p>
             <ul className="grid gap-3 sm:grid-cols-2">
               {[
-                "24×7 Emergency Service with Doctor Available 24 Hours",
+                "Multi-Speciality Doctor Chambers & OPD Consultations",
                 "Digital High-Frequency X-Ray, USG, Color Doppler & ECG",
                 "Advanced Pathology Lab (100+ Tests, Hormones, Vitamins & Biopsy/FNAC)",
                 "Genuine In-House Pharmacy with Cash on Delivery",
@@ -741,7 +731,7 @@ export default async function HomePage() {
                       Appointment & Pharmacy Desk
                     </div>
                     <div className="text-muted-foreground">
-                      {settings.phone} • 24×7 Emergency: {settings.emergencyPhone}
+                      {settings.phone} • WhatsApp: {settings.whatsappNumber}
                     </div>
                   </div>
                 </div>

@@ -17,9 +17,9 @@ export default function LoginPage() {
         <Image
           src="/LOGO.jpeg"
           alt="Niramay Polyclinic"
-          width={200}
-          height={60}
-          className="h-14 w-auto rounded-xl border border-border/60 bg-white p-1 shadow-sm"
+          width={240}
+          height={160}
+          className="h-24 sm:h-28 w-auto rounded-2xl border border-border/60 bg-white p-1.5 shadow-sm object-contain"
           priority
         />
       </Link>

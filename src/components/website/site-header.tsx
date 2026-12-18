@@ -7,7 +7,6 @@ import { useState } from "react";
 import {
   CalendarCheck,
   Clock,
-  Cross,
   Menu,
   Phone,
   ShoppingCart,
@@ -54,7 +53,7 @@ export function SiteHeader({ settings }: { settings: ClinicPublicSettings }) {
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <Phone className="h-3.5 w-3.5 text-secondary" />
-              <span>24×7 Emergency &amp; OPD: {settings.phone}</span>
+              <span>Clinic Helpline: {settings.phone}</span>
             </span>
             <span className="hidden sm:inline-flex items-center gap-1.5 text-white/85">
               <Clock className="h-3.5 w-3.5 text-secondary" />
@@ -76,21 +75,21 @@ export function SiteHeader({ settings }: { settings: ClinicPublicSettings }) {
       </div>
 
       {/* Main Navigation */}
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5 shrink-0">
+      <div className="mx-auto flex h-20 sm:h-22 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex items-center gap-3 shrink-0">
           <Image
             src="/LOGO.jpeg"
             alt="Niramay Polyclinic Logo"
-            width={152}
-            height={44}
-            className="h-11 w-auto rounded-lg object-contain"
+            width={186}
+            height={125}
+            className="h-16 sm:h-[74px] w-auto rounded-xl object-contain"
             priority
           />
-          <div className="hidden sm:block leading-tight border-l border-border/80 pl-2.5">
-            <span className="block text-sm font-bold tracking-tight text-clinic-navy">
+          <div className="hidden sm:block leading-tight border-l border-border/80 pl-3">
+            <span className="block text-base font-extrabold tracking-tight text-clinic-navy">
               {settings.clinicName}
             </span>
-            <span className="block text-[11px] font-medium text-muted-foreground">
+            <span className="block text-xs font-medium text-muted-foreground">
               OPD, Diagnostics &amp; Pharmacy
             </span>
           </div>
@@ -168,11 +167,23 @@ export function SiteHeader({ settings }: { settings: ClinicPublicSettings }) {
             </SheetTrigger>
             <SheetContent side="right" className="w-[88vw] max-w-[340px] overflow-y-auto px-5 py-6">
               <SheetHeader className="border-b pb-4 text-left">
-                <SheetTitle className="flex items-center gap-2 text-clinic-navy">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
-                    <Cross className="h-4 w-4" />
-                  </span>
-                  {settings.clinicName}
+                <SheetTitle className="flex items-center gap-3 text-clinic-navy">
+                  <Image
+                    src="/LOGO.jpeg"
+                    alt="Niramay Polyclinic Logo"
+                    width={160}
+                    height={108}
+                    className="h-16 w-auto rounded-xl border border-border/60 bg-white object-contain"
+                    priority
+                  />
+                  <div className="leading-tight">
+                    <span className="block text-base font-extrabold text-clinic-navy">
+                      {settings.clinicName}
+                    </span>
+                    <span className="block text-xs font-medium text-muted-foreground">
+                      OPD &amp; Pharmacy
+                    </span>
+                  </div>
                 </SheetTitle>
               </SheetHeader>
 

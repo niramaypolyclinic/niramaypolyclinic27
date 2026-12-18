@@ -34,7 +34,7 @@ export function renderClinicEmail(payload: EmailTemplatePayload): {
       (d) =>
         `<tr><td style="padding:6px 10px;color:#526877;font-size:13px;">${escapeHtml(
           d.label
-        )}</td><td style="padding:6px 10px;color:#183344;font-weight:600;font-size:13px;">${escapeHtml(
+        )}</td><td style="padding:6px 10px;color:#0D2B59;font-weight:600;font-size:13px;">${escapeHtml(
           d.value
         )}</td></tr>`
     )
@@ -42,18 +42,18 @@ export function renderClinicEmail(payload: EmailTemplatePayload): {
 
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #d9e6ec;border-radius:12px;overflow:hidden;background:#ffffff;">
-      <div style="background:#147D92;color:#ffffff;padding:18px 22px;">
+      <div style="background:#0B6BBF;color:#ffffff;padding:18px 22px;">
         <h2 style="margin:0;font-size:18px;">Niramay Polyclinic — Multi-Speciality OPD, Diagnostics & Pharmacy</h2>
       </div>
-      <div style="padding:20px 22px;color:#183344;">
+      <div style="padding:20px 22px;color:#0D2B59;">
         <p style="margin:0 0 10px;">Hello ${safeName},</p>
-        <h3 style="margin:0 0 8px;color:#147D92;">${safeHeadline}</h3>
-        <p style="margin:0 0 14px;color:#526877;font-size:14px;">${safeSummary}</p>
-        <table style="width:100%;border-collapse:collapse;background:#f7fafc;border-radius:8px;">
+        <h3 style="margin:0 0 8px;color:#0B6BBF;">${safeHeadline}</h3>
+        <p style="margin:0 0 14px;color:#4A617A;font-size:14px;">${safeSummary}</p>
+        <table style="width:100%;border-collapse:collapse;background:#f6f9fc;border-radius:8px;">
           ${detailRows}
         </table>
         <p style="margin:16px 0 0;font-size:12px;color:#526877;">
-          Tumni Kawahagi Bazar, South Salmara, Assam – 783127 | Helpline: +91 8761835091 (24×7 Emergency). Timings in Asia/Kolkata (IST).
+          Tumni Kawahagi Bazar, South Salmara, Assam – 783127 | Clinic Helpline: +91 8761835091. Timings in Asia/Kolkata (IST).
         </p>
       </div>
     </div>

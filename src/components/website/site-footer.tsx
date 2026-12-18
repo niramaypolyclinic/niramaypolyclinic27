@@ -14,29 +14,29 @@ export async function SiteFooter({
   const currentYear = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-border bg-clinic-navy text-white">
+    <footer className="border-t border-border bg-clinic-navy pb-28 md:pb-32 text-white">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
           <div className="space-y-4">
-            <Link href="/" className="inline-flex items-center gap-2.5 rounded-xl bg-white p-2 shadow-xs">
+            <Link href="/" className="inline-flex items-center gap-2.5 rounded-2xl bg-white p-2.5 shadow-sm">
               <Image
                 src="/LOGO.jpeg"
                 alt="Niramay Polyclinic"
-                width={176}
-                height={52}
-                className="h-11 w-auto rounded-lg object-contain"
+                width={220}
+                height={148}
+                className="h-24 sm:h-28 w-auto rounded-xl object-contain"
               />
             </Link>
             <p className="text-sm leading-relaxed text-white/80">
               <strong className="text-white">{settings.clinicName}</strong> —{" "}
-              {settings.tagline}. 24×7 Emergency Service, Multi-Speciality OPD,
+              {settings.tagline}. Multi-Speciality Doctor Chambers &amp; OPD,
               Digital High-Frequency X-Ray, USG &amp; Color Doppler, Advanced
               Pathology Lab (100+ tests), ECG, and In-House Pharmacy.
             </p>
             <div className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-xs text-secondary">
               <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span>24×7 Emergency Doctor • Genuine In-House Pharmacy</span>
+              <span>Doctor Chamber &amp; OPD • Genuine In-House Pharmacy</span>
             </div>
           </div>
 

@@ -8,7 +8,7 @@ import { getClinicSettings } from "@/lib/cached-public-catalog";
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Reach Niramay Polyclinic at Tumni Kawahagi Bazar, South Salmara, Assam – 783127. Call 8761835091 for 24×7 emergency, OPD appointments, X-ray, USG, ECG, pathology & pharmacy.",
+    "Reach Niramay Polyclinic at Tumni Kawahagi Bazar, South Salmara, Assam – 783127. Call 8761835091 for OPD appointments, X-ray, USG, ECG, pathology & pharmacy.",
 };
 
 export default async function ContactPage() {
@@ -54,7 +54,7 @@ export default async function ContactPage() {
                   <div className="text-muted-foreground">
                     Main: {settings.phone}
                     <br />
-                    Emergency: {settings.emergencyPhone}
+                    WhatsApp / Clinic Desk: {settings.whatsappNumber}
                   </div>
                 </div>
               </div>

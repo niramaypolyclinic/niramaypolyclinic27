@@ -211,7 +211,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* Compact Executive Header Bar */}
-      <section className="rounded-xl bg-gradient-to-r from-[#183344] via-[#145d72] to-[#147D92] px-6 py-5 text-white shadow-sm">
+      <section className="rounded-xl bg-gradient-to-r from-[#0D2B59] via-[#0B4F9C] to-[#0B6BBF] px-6 py-5 text-white shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-secondary">

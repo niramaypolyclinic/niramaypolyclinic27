@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s | Niramay Polyclinic",
   },
   description:
-    "Niramay Polyclinic, Tumni Kawahagi Bazar, South Salmara, Assam – 783127. 24×7 Emergency Service, Multi-Speciality OPD, Digital High-Frequency X-Ray, USG & Color Doppler, Advanced Pathology Lab (100+ tests), ECG & In-House Pharmacy. Call 8761835091.",
+    "Niramay Polyclinic, Tumni Kawahagi Bazar, South Salmara, Assam – 783127. Multi-Speciality OPD Doctor Chamber, Digital High-Frequency X-Ray, USG & Color Doppler, Advanced Pathology Lab (100+ tests), ECG & In-House Pharmacy. Call 8761835091.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

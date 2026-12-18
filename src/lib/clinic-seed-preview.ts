@@ -16,7 +16,7 @@ export const PREVIEW_CLINIC_SETTINGS: ClinicPublicSettings = {
   clinicName: "Niramay Polyclinic",
   tagline: "Multi-Speciality OPD, Diagnostic Centre & Pharmacy",
   phone: "+91 8761835091",
-  emergencyPhone: "+91 8761835091 (24×7)",
+  emergencyPhone: "+91 8761835091",
   whatsappNumber: "+91 8761835091",
   email: "care@niramaypolyclinic.in",
   address: "Tumni Kawahagi Bazar",
@@ -25,8 +25,8 @@ export const PREVIEW_CLINIC_SETTINGS: ClinicPublicSettings = {
   pincode: "783127",
   timezone: "Asia/Kolkata",
   openingHours: [
-    { days: "24×7 Emergency Service", hours: "Doctor Available 24 Hours" },
-    { days: "Multi-Speciality OPD & Pharmacy", hours: "8:00 AM - 9:00 PM (Mon - Sun)" },
+    { days: "Multi-Speciality OPD & Doctor Chambers", hours: "8:00 AM - 9:00 PM (Mon - Sun)" },
+    { days: "In-House Pharmacy (COD & Counter)", hours: "8:00 AM - 9:00 PM (Mon - Sun)" },
     {
       days: "X-Ray, USG, ECG & Pathology Lab",
       hours: "7:30 AM - 8:00 PM (Mon - Sat), 8:00 AM - 2:00 PM (Sun)",
@@ -319,7 +319,7 @@ export const PREVIEW_DIAGNOSTIC_SERVICES: PublicDiagnosticService[] = [
     shortDescription:
       "High-frequency digital Pelvis and Hip Joint radiography for trauma, arthritis, and hip pain.",
     description:
-      "Low-radiation digital imaging of the pelvis and bilateral hip joints for orthopedic and emergency evaluation.",
+      "Low-radiation digital imaging of the pelvis and bilateral hip joints for orthopedic and clinical evaluation.",
     preparationInstructions:
       "Wear metal-free lower garments. Inform staff if pregnant.",
     reportTurnaround: "Instant digital film & report",
@@ -501,11 +501,11 @@ export const PREVIEW_DIAGNOSTIC_SERVICES: PublicDiagnosticService[] = [
     shortDescription:
       "Accurate 12-lead ECG facility for chest pain, palpitation, and routine cardiac screening.",
     description:
-      "Fast and accurate computerized 12-lead Electrocardiogram (ECG) facility available alongside 24×7 emergency doctor support and cardiology consultations.",
+      "Fast and accurate computerized 12-lead Electrocardiogram (ECG) facility available alongside OPD physician and cardiology consultations.",
     preparationInstructions:
       "No fasting required. Avoid applying oily lotions on the chest before the test.",
     reportTurnaround: "Immediate ECG trace & doctor review",
-    operatingHours: "Open 24×7 Emergency & OPD Hours",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat), 8:00 AM - 2:00 PM (Sun)",
     imageUrl: "/images/diagnostics/xray.svg",
     isActive: true,
   },
@@ -629,9 +629,9 @@ export const PREVIEW_DIAGNOSTIC_SERVICES: PublicDiagnosticService[] = [
     description:
       "Rapid infectious fever panel combining Widal test, Malaria antigen/smear, Dengue NS1/antibody screening, and C-Reactive Protein (CRP).",
     preparationInstructions:
-      "No fasting required. Sample can be collected any time during clinic/emergency hours.",
+      "No fasting required. Sample can be collected any time during diagnostic clinic hours.",
     reportTurnaround: "Rapid same-day report (3-5 hours)",
-    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat), Emergency support available",
+    operatingHours: "7:30 AM - 8:00 PM (Mon - Sat), 8:00 AM - 2:00 PM (Sun)",
     imageUrl: "/images/diagnostics/blood-test.svg",
     isActive: true,
   },

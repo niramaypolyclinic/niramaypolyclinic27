@@ -190,8 +190,8 @@ export default async function DiagnosticsPage() {
       <div className="flex items-start gap-3 rounded-2xl border border-border bg-secondary/50 p-5 text-sm text-clinic-navy">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <p>
-          Online diagnostic bookings are confirmed in real time. For urgent
-          24×7 emergency ECG or X-ray assistance, call Niramay Polyclinic at{" "}
+          Online diagnostic bookings are confirmed in real time. For clinic
+          diagnostic schedule queries or ECG and X-ray assistance, call Niramay Polyclinic at{" "}
           <strong>+91 8761835091</strong>.
         </p>
       </div>

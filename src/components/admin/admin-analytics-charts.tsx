@@ -17,7 +17,7 @@ import {
 } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const CHART_COLORS = ["#147D92", "#183344", "#0F9FB8", "#16A34A", "#F59E0B", "#64B5C6"];
+const CHART_COLORS = ["#0B6BBF", "#2E8B3C", "#0D2B59", "#F37B20", "#E23E78", "#38A3E0"];
 
 export interface AdminChartsData {
   appointmentTrends: { date: string; appointments: number }[];
@@ -36,8 +36,8 @@ function EmptyChartState({ message }: { message: string }) {
 
 const tooltipStyle = {
   borderRadius: "12px",
-  border: "1px solid #d9e6eb",
-  boxShadow: "0 10px 25px -5px rgb(24 51 68 / 0.08)",
+  border: "1px solid #d5e2ee",
+  boxShadow: "0 10px 25px -5px rgb(13 43 89 / 0.08)",
   fontSize: "12px",
 };
 
@@ -70,8 +70,8 @@ export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
               >
                 <defs>
                   <linearGradient id="aptTealFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#147D92" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="#147D92" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#0B6BBF" stopOpacity={0.32} />
+                    <stop offset="95%" stopColor="#0B6BBF" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e9f0f4" vertical={false} />
@@ -92,7 +92,7 @@ export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
                   type="monotone"
                   dataKey="appointments"
                   name="Appointments"
-                  stroke="#147D92"
+                  stroke="#0B6BBF"
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#aptTealFill)"
@@ -139,7 +139,7 @@ export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
                 <Bar
                   dataKey="bookings"
                   name="Bookings"
-                  fill="#183344"
+                  fill="#0D2B59"
                   radius={[8, 8, 0, 0]}
                   maxBarSize={56}
                 />
@@ -170,8 +170,8 @@ export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
               >
                 <defs>
                   <linearGradient id="salesEmeraldFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#16A34A" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#16A34A" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor="#2E8B3C" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#2E8B3C" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e9f0f4" vertical={false} />
@@ -194,7 +194,7 @@ export function AdminAnalyticsCharts({ charts }: { charts: AdminChartsData }) {
                 <Area
                   type="monotone"
                   dataKey="revenue"
-                  stroke="#16A34A"
+                  stroke="#2E8B3C"
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#salesEmeraldFill)"

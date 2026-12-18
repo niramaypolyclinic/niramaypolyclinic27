@@ -18,7 +18,7 @@ import { getClinicSettings } from "@/lib/cached-public-catalog";
 export const metadata: Metadata = {
   title: "About Niramay Polyclinic",
   description:
-    "Learn about Niramay Polyclinic — Multi-Speciality OPD, 24×7 Emergency Service, Digital X-Ray, USG & Color Doppler, Advanced Pathology Lab, ECG, and In-House Pharmacy at Tumni Kawahagi Bazar, South Salmara, Assam.",
+    "Learn about Niramay Polyclinic — Multi-Speciality OPD Doctor Chamber, Digital X-Ray, USG & Color Doppler, Advanced Pathology Lab, ECG, and In-House Pharmacy at Tumni Kawahagi Bazar, South Salmara, Assam.",
 };
 
 export default async function AboutPage() {
@@ -36,8 +36,8 @@ export default async function AboutPage() {
           </h1>
           <p className="text-base leading-relaxed text-muted-foreground">
             {settings.clinicName} ({settings.address}, {settings.city}, {settings.state} – {settings.pincode})
-            was established to bring complete, dependable healthcare under one roof:
-            24×7 emergency doctor availability, Multi-Speciality OPD consultations,
+            was established to bring complete, dependable outpatient care under one roof:
+            Multi-Speciality OPD doctor consultations,
             Digital High-Frequency X-Ray, Ultrasonography (USG) &amp; Color Doppler,
             ECG, an Advanced Pathology Lab with 100+ blood tests, hormones, vitamins &amp; Biopsy/FNAC,
             and a genuine In-House Pharmacy.
@@ -78,9 +78,9 @@ export default async function AboutPage() {
         {[
           {
             icon: Users,
-            title: "24×7 Emergency & Multi-Speciality OPD",
+            title: "Multi-Speciality Doctor Chambers & OPD",
             description:
-              "Doctor available 24 hours for emergencies alongside General Physician and Specialist OPD consultations.",
+              "General Physician and Specialist OPD consultations in calm, well-equipped clinic chambers.",
           },
           {
             icon: FlaskConical,
@@ -122,7 +122,7 @@ export default async function AboutPage() {
         </h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {[
-            "24×7 Emergency Service with Doctor Available 24 Hours.",
+            "Multi-Speciality Doctor Chambers with General Physician & Specialist OPD.",
             "Strict appointment slot integrity — no double-booked appointments.",
             "Digital High-Frequency X-Ray (low radiation & instant reports) and USG & Color Doppler.",
             "Advanced Pathology Lab (100+ Blood Tests, Hormones, Vitamins & Biopsy/FNAC) & ECG.",
