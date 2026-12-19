@@ -1,6 +1,11 @@
 import { beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ConflictError, PolicyError, ValidationError } from "../src/lib/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  PolicyError,
+  ValidationError,
+} from "../src/lib/errors";
 import { getOperationsStore, resetOperationsStore } from "../src/lib/operations-store";
 import { addDaysIST, getTodayIST } from "../src/lib/timezone";
 import {
@@ -158,5 +163,38 @@ describe("Phase 6 online pharmacy, FEFO inventory & COD order engine", () => {
     });
     assert.equal(order.orderStatus, "CONFIRMED");
     assert.equal(order.items[0].medicineId, "med-volini-gel");
+  });
+
+  it("enforces patient ownership and pre-dispatch rules on order cancellation", async () => {
+    const order = await createCodOrder({
+      userId: "user-patient-1",
+      customerName: "Owned Order Patient",
+      customerPhone: "9830099999",
+      deliveryAddress: "Main Road, Tumni Kawahagi Bazar, South Salmara, Assam",
+      pincode: "783127",
+      items: [{ medicineId: "med-dolo-650", quantity: 1 }],
+    });
+
+    await assert.rejects(
+      updateOrderStatus(order.id, "CANCELLED", "Unauthorized attempt", new Date(), {
+        role: "PATIENT",
+        userId: "user-other",
+        phone: "9830000000",
+        email: "other@example.com",
+      }),
+      ForbiddenError
+    );
+
+    const processing = await updateOrderStatus(order.id, "PROCESSING");
+    assert.equal(processing.orderStatus, "PROCESSING");
+
+    await assert.rejects(
+      updateOrderStatus(order.id, "CANCELLED", "Too late", new Date(), {
+        role: "PATIENT",
+        userId: "user-patient-1",
+        phone: "9830099999",
+      }),
+      PolicyError
+    );
   });
 });

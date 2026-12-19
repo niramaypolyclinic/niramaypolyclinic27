@@ -1,7 +1,14 @@
+import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { PREVIEW_MEDICINES } from "@/lib/clinic-seed-preview";
+import { PREVIEW_CLINIC_SETTINGS, PREVIEW_MEDICINES } from "@/lib/clinic-seed-preview";
 import { isDatabaseConfigured } from "@/lib/db-mode";
-import { ConflictError, NotFoundError, PolicyError, ValidationError } from "@/lib/errors";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  PolicyError,
+  ValidationError,
+} from "@/lib/errors";
 import { getOperationsStore, nextSequenceId } from "@/lib/operations-store";
 import { prisma } from "@/lib/prisma";
 import { getTodayIST } from "@/lib/timezone";
@@ -19,6 +26,17 @@ import type {
   OrderStatus,
   PharmacyOrderRecord,
 } from "@/types/operations";
+
+const PRISMA_TX_OPTIONS = {
+  maxWait: 10_000,
+  timeout: 20_000,
+} as const;
+
+function generateOrderNumber(): string {
+  const timePart = Date.now().toString(36).toUpperCase().slice(-4);
+  const randPart = randomBytes(2).toString("hex").toUpperCase();
+  return `ORD-${timePart}${randPart}`;
+}
 
 export interface CreateCodOrderInput {
   userId?: string;
@@ -169,115 +187,171 @@ export async function createCodOrder(
     }
 
     const todayStr = getTodayIST(now);
-    const orderNumber = `ORD-${Date.now().toString().slice(-6)}`;
+    const orderNumber = generateOrderNumber();
+    const requestedList = Array.from(requestedLines.values());
+    const medIds = Array.from(new Set(requestedList.map((l) => l.medicineId)));
+    const slugs = Array.from(
+      new Set(requestedList.map((l) => l.slug).filter((s): s is string => Boolean(s)))
+    );
 
-    const createdOrder = await prisma.$transaction(async (tx) => {
-      const setting = await tx.clinicSetting.findUnique({
-        where: { id: "default" },
-      });
-      const serviceablePincodes = setting?.serviceablePincodes ?? ["700091"];
-      const deliveryFee = Number(setting?.deliveryCharge ?? 40);
-      const freeThreshold = Number(setting?.freeDeliveryThreshold ?? 500);
+    let createdOrder: PharmacyOrderRecord;
+    try {
+      createdOrder = await prisma.$transaction(async (tx) => {
+        const [setting, candidateMedicines, matchedUser] = await Promise.all([
+          tx.clinicSetting.findUnique({ where: { id: "default" } }),
+          tx.medicine.findMany({
+            where: {
+              OR: [
+                { id: { in: medIds } },
+                ...(slugs.length > 0 ? [{ slug: { in: slugs } }] : []),
+              ],
+            },
+          }),
+          input.userId
+            ? Promise.resolve(null)
+            : tx.user.findFirst({
+                where: {
+                  OR: [
+                    { phone: input.customerPhone },
+                    ...(input.customerEmail
+                      ? [{ email: input.customerEmail.toLowerCase() }]
+                      : []),
+                  ],
+                },
+                select: { id: true },
+              }),
+        ]);
 
-      if (!serviceablePincodes.includes(input.pincode)) {
-        throw new PolicyError(
-          `PIN code ${input.pincode} is outside our Cash on Delivery zone (${serviceablePincodes.join(", ")}).`
+        const serviceablePincodes =
+          setting?.serviceablePincodes ??
+          PREVIEW_CLINIC_SETTINGS.serviceablePincodes;
+        const deliveryFee = Number(
+          setting?.deliveryCharge ?? PREVIEW_CLINIC_SETTINGS.deliveryCharge
         );
-      }
+        const freeThreshold = Number(
+          setting?.freeDeliveryThreshold ??
+            PREVIEW_CLINIC_SETTINGS.freeDeliveryThreshold
+        );
 
-      // Resolve cart entries by ID or fallback slug so stale preview IDs in browser carts work seamlessly
-      const resolvedQtyByMedId = new Map<
-        string,
-        {
-          med: NonNullable<Awaited<ReturnType<typeof tx.medicine.findFirst>>>;
-          quantity: number;
+        if (!serviceablePincodes.includes(input.pincode)) {
+          throw new PolicyError(
+            `PIN code ${input.pincode} is outside our Cash on Delivery zone (${serviceablePincodes.join(", ")}).`
+          );
         }
-      >();
-      for (const line of requestedLines.values()) {
-        const med = await tx.medicine.findFirst({
-          where: {
-            OR: [
-              { id: line.medicineId },
-              ...(line.slug ? [{ slug: line.slug }] : []),
-            ],
-          },
-        });
-        if (!med || !med.isActive) {
-          throw new NotFoundError(`Medicine "${line.medicineId}" is unavailable.`);
+
+        // Resolve cart entries by ID or fallback slug so stale preview IDs in browser carts work seamlessly
+        const byId = new Map(candidateMedicines.map((m) => [m.id, m]));
+        const bySlug = new Map(candidateMedicines.map((m) => [m.slug, m]));
+
+        const resolvedQtyByMedId = new Map<
+          string,
+          {
+            med: (typeof candidateMedicines)[number];
+            quantity: number;
+          }
+        >();
+        for (const line of requestedList) {
+          const med =
+            byId.get(line.medicineId) ??
+            (line.slug ? bySlug.get(line.slug) : undefined);
+          if (!med || !med.isActive) {
+            throw new NotFoundError(`Medicine "${line.medicineId}" is unavailable.`);
+          }
+          const existingEntry = resolvedQtyByMedId.get(med.id);
+          resolvedQtyByMedId.set(med.id, {
+            med,
+            quantity: (existingEntry?.quantity ?? 0) + line.quantity,
+          });
         }
-        const existingEntry = resolvedQtyByMedId.get(med.id);
-        resolvedQtyByMedId.set(med.id, {
-          med,
-          quantity: (existingEntry?.quantity ?? 0) + line.quantity,
-        });
-      }
 
-      let prescriptionRequired = false;
-      const itemDrafts: {
-        medicineId: string;
-        skuSnapshot: string;
-        medicineNameSnapshot: string;
-        brandSnapshot: string;
-        packSizeSnapshot: string;
-        unitPriceSnapshot: number;
-        quantity: number;
-        lineTotal: number;
-        prescriptionRequired: boolean;
-        batchAllocations: { batchId: string; batchNumber: string; quantity: number }[];
-      }[] = [];
+        const prescriptionRequired = Array.from(resolvedQtyByMedId.values()).some(
+          ({ med }) => med.prescriptionRequired
+        );
+        validatePrescriptionAttachment(
+          prescriptionRequired,
+          input.prescriptionFileName,
+          input.prescriptionFileSizeBytes
+        );
 
-      for (const { med, quantity: qty } of resolvedQtyByMedId.values()) {
-        if (med.prescriptionRequired) prescriptionRequired = true;
-
-        const batches = await tx.medicineBatch.findMany({
+        const resolvedMedIds = Array.from(resolvedQtyByMedId.keys());
+        const allBatches = await tx.medicineBatch.findMany({
           where: {
-            medicineId: med.id,
+            medicineId: { in: resolvedMedIds },
             availableQuantity: { gt: 0 },
             expiryDate: { gte: todayStr },
           },
           orderBy: { expiryDate: "asc" },
         });
-        const totalAvailable = batches.reduce(
-          (sum, b) => sum + b.availableQuantity,
-          0
-        );
-        if (totalAvailable < qty) {
-          throw new ConflictError(
-            `Only ${totalAvailable} unit(s) of ${med.name} are available.`
-          );
+
+        const batchesByMedId = new Map<string, typeof allBatches>();
+        for (const batch of allBatches) {
+          const list = batchesByMedId.get(batch.medicineId);
+          if (list) {
+            list.push(batch);
+          } else {
+            batchesByMedId.set(batch.medicineId, [batch]);
+          }
         }
 
-        let remaining = qty;
-        const allocations: {
-          batchId: string;
-          batchNumber: string;
+        const batchDecrements: { batchId: string; quantity: number }[] = [];
+        const medStockUpdates: { medicineId: string; stockQuantity: number }[] = [];
+        const inventoryTxRows: Prisma.InventoryTransactionCreateManyInput[] = [];
+        const itemDrafts: {
+          medicineId: string;
+          skuSnapshot: string;
+          medicineNameSnapshot: string;
+          brandSnapshot: string;
+          packSizeSnapshot: string;
+          unitPriceSnapshot: number;
           quantity: number;
+          lineTotal: number;
+          prescriptionRequired: boolean;
+          batchAllocations: {
+            batchId: string;
+            batchNumber: string;
+            quantity: number;
+          }[];
         }[] = [];
 
-        for (const batch of batches) {
-          if (remaining <= 0) break;
-          const take = Math.min(remaining, batch.availableQuantity);
-          await tx.medicineBatch.update({
-            where: { id: batch.id },
-            data: { availableQuantity: { decrement: take } },
-          });
-          allocations.push({
-            batchId: batch.id,
-            batchNumber: batch.batchNumber,
-            quantity: take,
-          });
-          remaining -= take;
-        }
+        for (const { med, quantity: qty } of resolvedQtyByMedId.values()) {
+          const batches = batchesByMedId.get(med.id) ?? [];
+          const totalAvailable = batches.reduce(
+            (sum, b) => sum + b.availableQuantity,
+            0
+          );
+          if (totalAvailable < qty) {
+            throw new ConflictError(
+              `Only ${totalAvailable} unit(s) of ${med.name} are available.`
+            );
+          }
 
-        const balanceAfter = totalAvailable - qty;
-        await tx.medicine.update({
-          where: { id: med.id },
-          data: { stockQuantity: balanceAfter },
-        });
+          let remaining = qty;
+          const allocations: {
+            batchId: string;
+            batchNumber: string;
+            quantity: number;
+          }[] = [];
 
-        for (const alloc of allocations) {
-          await tx.inventoryTransaction.create({
-            data: {
+          for (const batch of batches) {
+            if (remaining <= 0) break;
+            const take = Math.min(remaining, batch.availableQuantity);
+            batchDecrements.push({ batchId: batch.id, quantity: take });
+            allocations.push({
+              batchId: batch.id,
+              batchNumber: batch.batchNumber,
+              quantity: take,
+            });
+            remaining -= take;
+          }
+
+          const balanceAfter = totalAvailable - qty;
+          medStockUpdates.push({
+            medicineId: med.id,
+            stockQuantity: balanceAfter,
+          });
+
+          for (const alloc of allocations) {
+            inventoryTxRows.push({
               medicineId: med.id,
               batchId: alloc.batchId,
               type: "SALE_DEDUCT",
@@ -285,93 +359,124 @@ export async function createCodOrder(
               balanceAfter,
               referenceId: orderNumber,
               note: `Allocated for COD order ${orderNumber}`,
-            },
+            });
+          }
+
+          const unitPrice = Number(med.discountedPrice ?? med.price);
+          const lineTotal = Math.round(unitPrice * qty * 100) / 100;
+          itemDrafts.push({
+            medicineId: med.id,
+            skuSnapshot: med.sku,
+            medicineNameSnapshot: med.name,
+            brandSnapshot: med.brand,
+            packSizeSnapshot: med.packSize,
+            unitPriceSnapshot: unitPrice,
+            quantity: qty,
+            lineTotal,
+            prescriptionRequired: med.prescriptionRequired,
+            batchAllocations: allocations,
           });
         }
 
-        const unitPrice = Number(med.discountedPrice ?? med.price);
-        itemDrafts.push({
-          medicineId: med.id,
-          skuSnapshot: med.sku,
-          medicineNameSnapshot: med.name,
-          brandSnapshot: med.brand,
-          packSizeSnapshot: med.packSize,
-          unitPriceSnapshot: unitPrice,
-          quantity: qty,
-          lineTotal: unitPrice * qty,
-          prescriptionRequired: med.prescriptionRequired,
-          batchAllocations: allocations,
-        });
-      }
+        const batchUpdateResults = await Promise.all(
+          batchDecrements.map((dec) =>
+            tx.medicineBatch.updateMany({
+              where: {
+                id: dec.batchId,
+                availableQuantity: { gte: dec.quantity },
+              },
+              data: { availableQuantity: { decrement: dec.quantity } },
+            })
+          )
+        );
+        if (batchUpdateResults.some((res) => res.count !== 1)) {
+          throw new ConflictError(
+            "Medicine stock changed while processing your order. Please retry."
+          );
+        }
 
-      validatePrescriptionAttachment(
-        prescriptionRequired,
-        input.prescriptionFileName,
-        input.prescriptionFileSizeBytes
-      );
+        await Promise.all([
+          ...medStockUpdates.map((upd) =>
+            tx.medicine.update({
+              where: { id: upd.medicineId },
+              data: { stockQuantity: upd.stockQuantity },
+            })
+          ),
+          tx.inventoryTransaction.createMany({
+            data: inventoryTxRows,
+          }),
+        ]);
 
-      const itemsSubtotal = itemDrafts.reduce((sum, i) => sum + i.lineTotal, 0);
-      const deliveryCharge = itemsSubtotal >= freeThreshold ? 0 : deliveryFee;
+        const itemsSubtotal =
+          Math.round(
+            itemDrafts.reduce((sum, i) => sum + i.lineTotal, 0) * 100
+          ) / 100;
+        const deliveryCharge = itemsSubtotal >= freeThreshold ? 0 : deliveryFee;
+        const resolvedUserId = input.userId ?? matchedUser?.id ?? null;
 
-      let resolvedUserId = input.userId ?? null;
-      if (!resolvedUserId) {
-        const matchedUser = await tx.user.findFirst({
-          where: {
-            OR: [
-              { phone: input.customerPhone },
-              ...(input.customerEmail
-                ? [{ email: input.customerEmail.toLowerCase() }]
-                : []),
-            ],
+        const created = await tx.order.create({
+          data: {
+            orderNumber,
+            userId: resolvedUserId,
+            customerName: input.customerName,
+            customerPhone: input.customerPhone,
+            customerEmail: input.customerEmail?.toLowerCase() || null,
+            deliveryAddress: input.deliveryAddress,
+            pincode: input.pincode,
+            landmark: input.landmark || null,
+            paymentMethod: "COD",
+            paymentStatus: "UNPAID",
+            orderStatus: prescriptionRequired ? "PENDING" : "CONFIRMED",
+            prescriptionRequired,
+            prescriptionStatus: prescriptionRequired
+              ? "PENDING_REVIEW"
+              : "NOT_REQUIRED",
+            prescriptionFileName: input.prescriptionFileName || null,
+            itemsSubtotal,
+            deliveryCharge,
+            totalAmount: Math.round((itemsSubtotal + deliveryCharge) * 100) / 100,
+            idempotencyKey: input.idempotencyKey || null,
+            items: {
+              create: itemDrafts.map((d) => ({
+                medicineId: d.medicineId,
+                skuSnapshot: d.skuSnapshot,
+                medicineNameSnapshot: d.medicineNameSnapshot,
+                brandSnapshot: d.brandSnapshot,
+                packSizeSnapshot: d.packSizeSnapshot,
+                unitPriceSnapshot: d.unitPriceSnapshot,
+                quantity: d.quantity,
+                lineTotal: d.lineTotal,
+                prescriptionRequired: d.prescriptionRequired,
+                batchAllocationsJson:
+                  d.batchAllocations as unknown as Prisma.InputJsonValue,
+              })),
+            },
           },
-          select: { id: true },
-        });
-        resolvedUserId = matchedUser?.id ?? null;
-      }
-
-      const created = await tx.order.create({
-        data: {
-          orderNumber,
-          userId: resolvedUserId,
-          customerName: input.customerName,
-          customerPhone: input.customerPhone,
-          customerEmail: input.customerEmail?.toLowerCase() || null,
-          deliveryAddress: input.deliveryAddress,
-          pincode: input.pincode,
-          landmark: input.landmark || null,
-          paymentMethod: "COD",
-          paymentStatus: "UNPAID",
-          orderStatus: prescriptionRequired ? "PENDING" : "CONFIRMED",
-          prescriptionRequired,
-          prescriptionStatus: prescriptionRequired
-            ? "PENDING_REVIEW"
-            : "NOT_REQUIRED",
-          prescriptionFileName: input.prescriptionFileName || null,
-          itemsSubtotal,
-          deliveryCharge,
-          totalAmount: itemsSubtotal + deliveryCharge,
-          idempotencyKey: input.idempotencyKey || null,
-          items: {
-            create: itemDrafts.map((d) => ({
-              medicineId: d.medicineId,
-              skuSnapshot: d.skuSnapshot,
-              medicineNameSnapshot: d.medicineNameSnapshot,
-              brandSnapshot: d.brandSnapshot,
-              packSizeSnapshot: d.packSizeSnapshot,
-              unitPriceSnapshot: d.unitPriceSnapshot,
-              quantity: d.quantity,
-              lineTotal: d.lineTotal,
-              prescriptionRequired: d.prescriptionRequired,
-              batchAllocationsJson:
-                d.batchAllocations as unknown as Prisma.InputJsonValue,
-            })),
+          include: {
+            items: { include: { medicine: { select: { slug: true } } } },
           },
-        },
-        include: { items: { include: { medicine: { select: { slug: true } } } } },
-      });
+        });
 
-      return mapPrismaOrder(created);
-    });
+        return mapPrismaOrder(created);
+      }, PRISMA_TX_OPTIONS);
+    } catch (error) {
+      if (
+        input.idempotencyKey &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        const existing = await prisma.order.findUnique({
+          where: { idempotencyKey: input.idempotencyKey },
+          include: {
+            items: { include: { medicine: { select: { slug: true } } } },
+          },
+        });
+        if (existing) {
+          return mapPrismaOrder(existing);
+        }
+      }
+      throw error;
+    }
 
     try {
       await notifyPharmacyOrderEvent(createdOrder, "CONFIRMATION");
@@ -529,35 +634,41 @@ async function restorePrismaOrderBatches(
   reason: string,
   todayStr: string
 ) {
-  for (const item of order.items) {
-    for (const alloc of item.batchAllocations) {
-      await tx.medicineBatch.updateMany({
-        where: { id: alloc.batchId },
-        data: { availableQuantity: { increment: alloc.quantity } },
-      });
-    }
+  await Promise.all(
+    order.items.flatMap((item) =>
+      item.batchAllocations.map((alloc) =>
+        tx.medicineBatch.updateMany({
+          where: { id: alloc.batchId },
+          data: { availableQuantity: { increment: alloc.quantity } },
+        })
+      )
+    )
+  );
 
-    const sellable = await tx.medicineBatch.aggregate({
-      where: {
-        medicineId: item.medicineId,
-        availableQuantity: { gt: 0 },
-        expiryDate: { gte: todayStr },
-      },
-      _sum: { availableQuantity: true },
-    });
-    const balanceAfter = sellable._sum.availableQuantity ?? 0;
+  const uniqueMedicineIds = Array.from(
+    new Set(order.items.map((item) => item.medicineId))
+  );
+  const sellableRows = await tx.medicineBatch.groupBy({
+    by: ["medicineId"],
+    where: {
+      medicineId: { in: uniqueMedicineIds },
+      availableQuantity: { gt: 0 },
+      expiryDate: { gte: todayStr },
+    },
+    _sum: { availableQuantity: true },
+  });
+  const stockByMed = new Map(
+    sellableRows.map((r) => [r.medicineId, r._sum.availableQuantity ?? 0])
+  );
 
-    await tx.medicine.update({
-      where: { id: item.medicineId },
-      data: { stockQuantity: balanceAfter },
-    });
-
-    const restoredQty = item.batchAllocations.reduce(
-      (sum, a) => sum + a.quantity,
-      0
-    );
-    await tx.inventoryTransaction.create({
-      data: {
+  const txRows: Prisma.InventoryTransactionCreateManyInput[] = order.items.map(
+    (item) => {
+      const balanceAfter = stockByMed.get(item.medicineId) ?? 0;
+      const restoredQty = item.batchAllocations.reduce(
+        (sum, a) => sum + a.quantity,
+        0
+      );
+      return {
         medicineId: item.medicineId,
         batchId: item.batchAllocations[0]?.batchId ?? null,
         type: "CANCEL_RESTORE",
@@ -565,9 +676,19 @@ async function restorePrismaOrderBatches(
         balanceAfter,
         referenceId: order.orderNumber,
         note: `Stock restored for ${order.orderNumber}: ${reason}`,
-      },
-    });
-  }
+      };
+    }
+  );
+
+  await Promise.all([
+    ...uniqueMedicineIds.map((medicineId) =>
+      tx.medicine.update({
+        where: { id: medicineId },
+        data: { stockQuantity: stockByMed.get(medicineId) ?? 0 },
+      })
+    ),
+    tx.inventoryTransaction.createMany({ data: txRows }),
+  ]);
 }
 
 export async function verifyOrderPrescription(
@@ -630,7 +751,7 @@ export async function verifyOrderPrescription(
         include: { items: { include: { medicine: { select: { slug: true } } } } },
       });
       return mapPrismaOrder(approved);
-    });
+    }, PRISMA_TX_OPTIONS);
 
     try {
       await notifyPharmacyOrderEvent(updatedOrder, "UPDATE");
@@ -700,8 +821,16 @@ export async function updateOrderStatus(
   orderId: string,
   nextStatus: Exclude<OrderStatus, "PENDING">,
   reason?: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  actor?: {
+    role?: string;
+    userId?: string;
+    phone?: string | null;
+    email?: string | null;
+  }
 ): Promise<PharmacyOrderRecord> {
+  const isPatientActor = actor?.role === "PATIENT";
+
   if (isDatabaseConfigured()) {
     const todayStr = getTodayIST(now);
     const updatedOrder = await prisma.$transaction(async (tx) => {
@@ -710,6 +839,27 @@ export async function updateOrderStatus(
         include: { items: { include: { medicine: { select: { slug: true } } } } },
       });
       if (!existing) throw new NotFoundError("Pharmacy order not found.");
+
+      if (isPatientActor) {
+        const ownsOrder =
+          (actor.userId && existing.userId === actor.userId) ||
+          (actor.phone && existing.customerPhone === actor.phone) ||
+          (actor.email &&
+            existing.customerEmail?.toLowerCase() === actor.email.toLowerCase());
+        if (!ownsOrder) {
+          throw new ForbiddenError("You can only manage your own pharmacy orders.");
+        }
+        if (
+          nextStatus === "CANCELLED" &&
+          existing.orderStatus !== "PENDING" &&
+          existing.orderStatus !== "CONFIRMED"
+        ) {
+          throw new PolicyError(
+            "Orders can only be cancelled before processing or dispatch."
+          );
+        }
+      }
+
       if (existing.orderStatus === "CANCELLED" && nextStatus !== "CANCELLED") {
         throw new PolicyError(
           "Cancelled orders cannot be moved to active fulfillment."
@@ -749,7 +899,7 @@ export async function updateOrderStatus(
         include: { items: { include: { medicine: { select: { slug: true } } } } },
       });
       return mapPrismaOrder(updated);
-    });
+    }, PRISMA_TX_OPTIONS);
 
     try {
       await notifyPharmacyOrderEvent(updatedOrder, "UPDATE");
@@ -763,6 +913,26 @@ export async function updateOrderStatus(
   const order = store.orders.get(orderId);
   if (!order) {
     throw new NotFoundError("Pharmacy order not found.");
+  }
+
+  if (isPatientActor) {
+    const ownsOrder =
+      (actor.userId && order.userId === actor.userId) ||
+      (actor.phone && order.customerPhone === actor.phone) ||
+      (actor.email &&
+        order.customerEmail?.toLowerCase() === actor.email.toLowerCase());
+    if (!ownsOrder) {
+      throw new ForbiddenError("You can only manage your own pharmacy orders.");
+    }
+    if (
+      nextStatus === "CANCELLED" &&
+      order.orderStatus !== "PENDING" &&
+      order.orderStatus !== "CONFIRMED"
+    ) {
+      throw new PolicyError(
+        "Orders can only be cancelled before processing or dispatch."
+      );
+    }
   }
 
   if (order.orderStatus === "CANCELLED" && nextStatus !== "CANCELLED") {
@@ -1086,7 +1256,7 @@ export async function deleteOrder(
       }
 
       await tx.order.delete({ where: { id: orderId } });
-    });
+    }, PRISMA_TX_OPTIONS);
     return;
   }
 

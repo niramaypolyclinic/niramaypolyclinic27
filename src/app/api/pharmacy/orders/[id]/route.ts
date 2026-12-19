@@ -56,7 +56,16 @@ export async function PATCH(
     const order = await updateOrderStatus(
       id,
       parsed.orderStatus,
-      parsed.reason
+      parsed.reason,
+      new Date(),
+      session?.user
+        ? {
+            role: session.user.role,
+            userId: session.user.id,
+            phone: session.user.phone,
+            email: session.user.email,
+          }
+        : undefined
     );
     revalidateTag("clinic-catalog", { expire: 0 });
     return NextResponse.json({ order });

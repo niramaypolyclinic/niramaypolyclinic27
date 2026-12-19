@@ -40,12 +40,21 @@ export function CheckoutClient({
     landmark: "",
   });
   const [rxFile, setRxFile] = useState<File | null>(null);
+  const [uploadedRx, setUploadedRx] = useState<{
+    file: File;
+    objectPath: string;
+    size: number;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<PharmacyOrderRecord | null>(
     null
   );
   const idempotencyKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    idempotencyKeyRef.current = null;
+  }, [items]);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,8 +175,69 @@ export function CheckoutClient({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
     setSubmitError(null);
+
+    const trimmedName = form.customerName.trim();
+    const trimmedPhone = form.customerPhone.trim();
+    const trimmedPincode = form.pincode.trim();
+    const trimmedAddress = form.deliveryAddress.trim();
+    const trimmedEmail = form.customerEmail.trim();
+    const trimmedLandmark = form.landmark.trim();
+
+    if (trimmedName.length < 2) {
+      const msg = "Please enter your full name (at least 2 characters).";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(trimmedPhone)) {
+      const msg = "Enter a valid 10-digit Indian mobile number.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (!/^\d{6}$/.test(trimmedPincode)) {
+      const msg = "Enter a valid 6-digit PIN code.";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (!settings.serviceablePincodes.includes(trimmedPincode)) {
+      const msg = `PIN code ${trimmedPincode} is outside our Cash on Delivery zone (${settings.serviceablePincodes.join(", ")}).`;
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (trimmedAddress.length < 10) {
+      const msg = "Enter complete delivery address (at least 10 characters).";
+      setSubmitError(msg);
+      toast.error(msg);
+      return;
+    }
+    if (hasPrescriptionItems) {
+      if (!rxFile) {
+        const msg =
+          "A valid doctor prescription file (.jpg, .png, or .pdf) is required for prescription medicines.";
+        setSubmitError(msg);
+        toast.error(msg);
+        return;
+      }
+      const ext = rxFile.name.split(".").pop()?.toLowerCase() ?? "";
+      if (!["jpg", "jpeg", "png", "pdf"].includes(ext)) {
+        const msg = "Prescription must be a JPG, JPEG, PNG, or PDF file.";
+        setSubmitError(msg);
+        toast.error(msg);
+        return;
+      }
+      if (rxFile.size <= 0 || rxFile.size > 5 * 1024 * 1024) {
+        const msg = "Prescription file size must be between 1 byte and 5 MB.";
+        setSubmitError(msg);
+        toast.error(msg);
+        return;
+      }
+    }
+
+    setSubmitting(true);
 
     if (!idempotencyKeyRef.current) {
       idempotencyKeyRef.current = crypto.randomUUID();
@@ -178,28 +248,44 @@ export function CheckoutClient({
       let storedPrescriptionSize = 0;
 
       if (hasPrescriptionItems && rxFile) {
-        const uploadData = new FormData();
-        uploadData.append("bucket", "prescriptions");
-        uploadData.append("file", rxFile);
-        const uploadRes = await fetch("/api/uploads", {
-          method: "POST",
-          body: uploadData,
-        });
-        const uploadJson = await uploadRes.json();
-        if (!uploadRes.ok) {
-          setSubmitError(uploadJson.error || "Prescription upload failed.");
-          toast.error(uploadJson.error || "Prescription upload failed.");
-          return;
+        if (uploadedRx && uploadedRx.file === rxFile) {
+          storedPrescriptionName = uploadedRx.objectPath;
+          storedPrescriptionSize = uploadedRx.size;
+        } else {
+          const uploadData = new FormData();
+          uploadData.append("bucket", "prescriptions");
+          uploadData.append("file", rxFile);
+          const uploadRes = await fetch("/api/uploads", {
+            method: "POST",
+            body: uploadData,
+          });
+          const uploadJson = await uploadRes.json().catch(() => null);
+          if (!uploadRes.ok) {
+            const msg = uploadJson?.error || "Prescription upload failed.";
+            setSubmitError(msg);
+            toast.error(msg);
+            return;
+          }
+          storedPrescriptionName = uploadJson?.objectPath || rxFile.name;
+          storedPrescriptionSize = rxFile.size;
+          setUploadedRx({
+            file: rxFile,
+            objectPath: storedPrescriptionName,
+            size: storedPrescriptionSize,
+          });
         }
-        storedPrescriptionName = uploadJson.objectPath || rxFile.name;
-        storedPrescriptionSize = rxFile.size;
       }
 
       const res = await fetch("/api/pharmacy/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...form,
+          customerName: trimmedName,
+          customerPhone: trimmedPhone,
+          customerEmail: trimmedEmail,
+          deliveryAddress: trimmedAddress,
+          pincode: trimmedPincode,
+          landmark: trimmedLandmark,
           items: items.map((item) => ({
             medicineId: item.medicineId,
             slug: item.slug,
@@ -211,10 +297,13 @@ export function CheckoutClient({
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        setSubmitError(data.error || "Unable to place order.");
-        toast.error(data.error || "Checkout failed.");
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.order) {
+        const msg =
+          data?.error ||
+          `Unable to place order (HTTP ${res.status}). Please try again.`;
+        setSubmitError(msg);
+        toast.error(msg);
         return;
       }
 
@@ -222,7 +311,9 @@ export function CheckoutClient({
       setCreatedOrder(data.order);
       toast.success(`COD Order ${data.order.orderNumber} placed!`);
     } catch {
-      setSubmitError("Network error while placing COD order.");
+      const msg = "Network error while placing COD order. Please check your connection and retry.";
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -362,6 +453,7 @@ export function CheckoutClient({
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     setRxFile(file ?? null);
+                    setUploadedRx(null);
                   }}
                   className="bg-white"
                 />

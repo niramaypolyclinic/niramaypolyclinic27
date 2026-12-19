@@ -3,7 +3,7 @@ import { CheckoutClient } from "@/components/pharmacy/checkout-client";
 import { getClinicSettings } from "@/lib/cached-public-catalog";
 
 export const metadata: Metadata = {
-  title: "Checkout â€” Cash on Delivery",
+  title: "Checkout — Cash on Delivery",
   description:
     "Complete your ClinicCare pharmacy order with Cash on Delivery.",
 };

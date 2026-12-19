@@ -13,6 +13,11 @@ import type { PublicMedicine } from "@/types/public";
 const LOW_STOCK_THRESHOLD = 30;
 const EXPIRING_SOON_DAYS = 60;
 
+const INVENTORY_TX_OPTIONS = {
+  maxWait: 10_000,
+  timeout: 15_000,
+} as const;
+
 export function syncMedicineStockFromBatches(
   medicineId: string,
   todayStr: string = getTodayIST()
@@ -230,7 +235,7 @@ export async function addMedicineBatch(
         },
         newStockQuantity,
       };
-    });
+    }, INVENTORY_TX_OPTIONS);
   }
 
   const store = getOperationsStore();
@@ -354,7 +359,7 @@ export async function adjustMedicineStock(
         },
         newStockQuantity,
       };
-    });
+    }, INVENTORY_TX_OPTIONS);
   }
 
   const store = getOperationsStore();
@@ -587,7 +592,7 @@ export async function updateMedicineBatch(
       }
 
       return { batch: updatedBatch, newStockQuantity };
-    });
+    }, INVENTORY_TX_OPTIONS);
   }
 
   const store = getOperationsStore();
@@ -664,7 +669,7 @@ export async function deleteMedicineBatch(
       });
 
       return { newStockQuantity };
-    });
+    }, INVENTORY_TX_OPTIONS);
   }
 
   const store = getOperationsStore();

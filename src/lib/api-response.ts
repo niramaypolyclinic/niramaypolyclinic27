@@ -32,6 +32,7 @@ export function handleApiError(error: unknown) {
     prismaCode === "P1002" ||
     prismaCode === "P1008" ||
     prismaCode === "P1017" ||
+    prismaCode === "P2024" ||
     msg.includes("Can't reach database server") ||
     msg.includes("Connection terminated unexpectedly")
   ) {
@@ -42,6 +43,18 @@ export function handleApiError(error: unknown) {
         code: "DATABASE_UNAVAILABLE",
       },
       { status: 503 }
+    );
+  }
+
+  if (prismaCode === "P2028" || prismaCode === "P2034") {
+    console.error("[API_DB_CONFLICT_OR_TIMEOUT]", prismaCode, msg.split("\n")[0]);
+    return NextResponse.json(
+      {
+        error:
+          "The request took too long or conflicted with another update. Please try again.",
+        code: "TRANSACTION_RETRY",
+      },
+      { status: 409 }
     );
   }
 
